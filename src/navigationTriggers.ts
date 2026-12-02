@@ -160,6 +160,8 @@ interface ClientNavigationStateLike {
   pendingPathname?: string | null;
 }
 
+let observedNavigationState: ClientNavigationStateLike | undefined;
+
 /**
  * Start the bar whenever the router itself reports an in-flight navigation and
  * finish it whenever a navigation settles. Starting here covers navigations
@@ -221,6 +223,7 @@ export function watchNavigationSettlement(): void {
       }
     },
   });
+  observedNavigationState = state;
 }
 
 function maybeStartForHref(href: string): void {
@@ -237,4 +240,5 @@ function maybeStartForHref(href: string): void {
   // covered: the settlement watcher starts the bar once the router reports it.
   if (url.pathname === globalThis.location.pathname && url.search === globalThis.location.search) return;
   startProgress();
+  if (observedNavigationState?.pendingPathname === url.pathname) markNavigationInFlight();
 }
