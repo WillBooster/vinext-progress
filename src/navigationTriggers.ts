@@ -179,6 +179,7 @@ let observedNavigationState: ClientNavigationStateLike | undefined;
  * If vinext ever removes this internal, the accessor is simply never installed
  * and the interaction listeners + commit watcher + stall timeout still apply.
  */
+// code-gauge-allow functionCognitiveComplexity -- The accessor and its deferred callbacks share the pending path to distinguish starts, settlements and idle writes.
 export function watchNavigationSettlement(): void {
   const state = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.clientNavigationState')] as
     | ClientNavigationStateLike
