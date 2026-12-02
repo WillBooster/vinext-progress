@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-To show an indeterminate indicator, pass `indicator={<progress aria-label="Loading page" />}`. The element is mounted while navigation is active. Supply its styling and accessible name.
+Pass `indicator={<progress aria-label="Loading page" />}` to replace the built-in bar during active navigation. Set the accessible name, positioning and appearance on your element. The `ariaLabel`, `color`, `height`, `zIndex` and transition styling described below apply to the built-in bar.
 
 ### Props
 
