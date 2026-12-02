@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-Pass `indicator={<progress aria-label="Loading page" />}` to replace the built-in bar during active navigation. Set the accessible name, positioning and appearance on your element. The `ariaLabel`, `color`, `height`, `zIndex` and transition styling described below apply to the built-in bar.
+Pass `indicator={<progress aria-label="Loading page" />}` to replace the built-in bar while progress is active, including work started with `useNavigationProgress().start()`. It unmounts when progress finishes or resets. Set the accessible name, positioning and appearance on your element. The `ariaLabel`, `color`, `height`, `zIndex` and transition styling described below apply to the built-in bar.
 
 ### Props
 

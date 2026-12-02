@@ -32,7 +32,7 @@ if (globalThis.window !== undefined) {
 }
 
 export interface NavigationProgressProps extends Partial<ProgressOptions> {
-  /** Replaces the built-in bar while navigation is active. The element supplies its own accessible name, positioning and styling. */
+  /** Replaces the built-in bar during automatic or manually started progress. The element supplies its own accessible name, positioning and styling. */
   indicator?: React.ReactElement;
   /** Bar color. Any CSS color, including custom properties (e.g. `var(--brand)`). */
   color?: string;
