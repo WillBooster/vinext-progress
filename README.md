@@ -47,6 +47,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 Pass `indicator={<progress aria-label="Loading page" />}` to replace the built-in bar while progress is active, including work started with `useNavigationProgress().start()`. The built-in bar is shown if the element suspends or fails to render. The element unmounts when progress finishes or resets. Set the accessible name, positioning and appearance on your element. The `ariaLabel`, `color`, `height`, `zIndex` and transition styling described below apply to the built-in bar.
 
+For a spoken loading announcement while focus stays on the link, mount a `role="status"` container around `NavigationProgress` in the layout. Include visually hidden loading text in the custom indicator alongside the progress element. Its text enters the existing polite live region when progress starts.
+
 An async Server Component passed as an indicator makes its data part of the layout response and can delay hydration. For a data-dependent label, pass a Client Component such as `indicator={<LoadingLabel />}` and start the request in its mount effect. Give the progress element an accessible label on its first render so feedback is available while the request is pending.
 
 ### Props
