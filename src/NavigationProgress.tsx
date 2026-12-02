@@ -2,7 +2,7 @@
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled as a fixed full-width top bar */
 import * as NextNavigation from 'next/navigation';
-import { Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Component, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import {
   handleDocumentClick,
@@ -176,8 +176,27 @@ const CustomIndicator: React.FC<{ indicator: React.ReactElement; fallback: React
   fallback,
 }) => {
   const active = useSyncExternalStore(subscribeProgress, isActive, serverIsActive);
-  return active ? <Suspense fallback={fallback}>{indicator}</Suspense> : undefined;
+  return active ? (
+    <IndicatorBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>{indicator}</Suspense>
+    </IndicatorBoundary>
+  ) : undefined;
 };
+
+class IndicatorBoundary extends Component<
+  { children: React.ReactElement; fallback: React.ReactElement },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override render(): React.ReactElement {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 const isActive = (): boolean => getProgressSnapshot().phase === 'active';
 const serverIsActive = (): boolean => false;
