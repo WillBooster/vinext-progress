@@ -45,6 +45,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
+To show an indeterminate indicator, pass `indicator={<progress aria-label="Loading page" />}`. The element is mounted while navigation is active. Supply its styling and accessible name.
+
 ### Props
 
 | Prop                             | Default             | Description                                                                                                       |

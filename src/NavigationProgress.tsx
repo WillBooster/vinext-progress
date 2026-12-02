@@ -2,7 +2,7 @@
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled as a fixed full-width top bar */
 import * as NextNavigation from 'next/navigation';
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import {
   handleDocumentClick,
@@ -32,6 +32,8 @@ if (globalThis.window !== undefined) {
 }
 
 export interface NavigationProgressProps extends Partial<ProgressOptions> {
+  /** A custom element shown while navigation is active. Supply its accessible name and styling. */
+  indicator?: React.ReactElement;
   /** Bar color. Any CSS color, including custom properties (e.g. `var(--brand)`). */
   color?: string;
   /** Bar height in pixels. */
@@ -71,6 +73,7 @@ export interface NavigationProgressProps extends Partial<ProgressOptions> {
  * URL commit through `usePathname` / `useSearchParams`.
  */
 export const NavigationProgress: React.FC<NavigationProgressProps> = ({
+  indicator,
   color = '#29d',
   height = 3,
   zIndex = 1600,
@@ -131,7 +134,17 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
       <Suspense fallback={undefined}>
         <NavigationCommitWatcher />
       </Suspense>
-      <ProgressBarView ariaLabel={ariaLabel} color={color} height={height} speed={fullOptions.speed} zIndex={zIndex} />
+      {indicator === undefined ? (
+        <ProgressBarView
+          ariaLabel={ariaLabel}
+          color={color}
+          height={height}
+          speed={fullOptions.speed}
+          zIndex={zIndex}
+        />
+      ) : (
+        <CustomIndicator indicator={indicator} />
+      )}
     </>
   );
 };
@@ -163,6 +176,14 @@ const NavigationCommitWatcher: React.FC = () => {
   // Rendering undefined is valid for the react >=18 peer range (the "nothing
   // was returned from render" invariant was removed in React 18).
   return;
+};
+
+const isActive = (): boolean => getProgressSnapshot().phase === 'active';
+const serverIsActive = (): boolean => false;
+
+const CustomIndicator: React.FC<{ indicator: React.ReactElement }> = ({ indicator }) => {
+  const active = useSyncExternalStore(subscribeProgress, isActive, serverIsActive);
+  return active ? indicator : undefined;
 };
 
 interface ProgressBarViewProps {
