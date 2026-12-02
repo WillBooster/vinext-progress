@@ -50,6 +50,7 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let inFlightNavigation = false;
 let navigationOwned = false;
 let startCount = 0;
+let activePeriod = 0;
 
 /**
  * Start (or keep) the progress bar and begin trickling toward `maximum`. No-op on the server.
@@ -86,6 +87,7 @@ export function startProgress(armSafetyTimeout = true): void {
   }
   clearTimers();
   navigationOwned = armSafetyTimeout;
+  activePeriod = startCount;
   update('active', options.minimum);
   trickleTimer = setInterval(() => {
     setProgress(snapshot.value + (options.maximum - snapshot.value) * 0.1);
@@ -157,6 +159,10 @@ export function subscribeProgress(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+export function getActiveProgressPeriod(): number {
+  return snapshot.phase === 'active' ? activePeriod : 0;
 }
 
 export function getProgressSnapshot(): ProgressSnapshot {

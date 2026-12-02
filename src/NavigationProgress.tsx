@@ -17,6 +17,7 @@ import {
   defaultProgressOptions,
   definedEntries,
   finishNavigationProgress,
+  getActiveProgressPeriod,
   getProgressSnapshot,
   getProgressStartCount,
   subscribeProgress,
@@ -175,9 +176,9 @@ const CustomIndicator: React.FC<{ indicator: React.ReactElement; fallback: React
   indicator,
   fallback,
 }) => {
-  const active = useSyncExternalStore(subscribeProgress, isActive, serverIsActive);
-  return active ? (
-    <IndicatorBoundary fallback={fallback}>
+  const period = useSyncExternalStore(subscribeProgress, getActiveProgressPeriod, serverProgressPeriod);
+  return period ? (
+    <IndicatorBoundary key={period} fallback={fallback}>
       <Suspense fallback={fallback}>{indicator}</Suspense>
     </IndicatorBoundary>
   ) : undefined;
@@ -198,8 +199,7 @@ class IndicatorBoundary extends Component<
   }
 }
 
-const isActive = (): boolean => getProgressSnapshot().phase === 'active';
-const serverIsActive = (): boolean => false;
+const serverProgressPeriod = (): number => 0;
 
 interface ProgressBarViewProps {
   ariaLabel: string;
