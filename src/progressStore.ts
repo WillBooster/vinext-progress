@@ -190,10 +190,6 @@ function disarmStallTimer(): void {
 function update(phase: ProgressPhase, value: number): void {
   if (snapshot.phase === phase && snapshot.value === value) return;
   snapshot = { phase, value };
-  // Iterating the Set directly is safe: mutation during iteration is well-defined (entries deleted
-  // meanwhile are skipped), and a copy would allocate on every trickle tick. Re-entrant updates are
-  // not a concern either: `subscribeProgress` is not part of the public API, so the only listener is
-  // the bar's DOM painter, which reads the snapshot without mutating the store.
   for (const listener of listeners) listener();
 }
 
