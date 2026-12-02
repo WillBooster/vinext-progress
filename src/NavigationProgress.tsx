@@ -129,22 +129,15 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
     };
   }, [trackFormSubmits]);
 
+  const bar = (
+    <ProgressBarView ariaLabel={ariaLabel} color={color} height={height} speed={fullOptions.speed} zIndex={zIndex} />
+  );
   return (
     <>
       <Suspense fallback={undefined}>
         <NavigationCommitWatcher />
       </Suspense>
-      {indicator === undefined ? (
-        <ProgressBarView
-          ariaLabel={ariaLabel}
-          color={color}
-          height={height}
-          speed={fullOptions.speed}
-          zIndex={zIndex}
-        />
-      ) : (
-        <CustomIndicator indicator={indicator} />
-      )}
+      {indicator === undefined ? bar : <CustomIndicator indicator={indicator} fallback={bar} />}
     </>
   );
 };
@@ -178,13 +171,16 @@ const NavigationCommitWatcher: React.FC = () => {
   return;
 };
 
+const CustomIndicator: React.FC<{ indicator: React.ReactElement; fallback: React.ReactElement }> = ({
+  indicator,
+  fallback,
+}) => {
+  const active = useSyncExternalStore(subscribeProgress, isActive, serverIsActive);
+  return active ? <Suspense fallback={fallback}>{indicator}</Suspense> : undefined;
+};
+
 const isActive = (): boolean => getProgressSnapshot().phase === 'active';
 const serverIsActive = (): boolean => false;
-
-const CustomIndicator: React.FC<{ indicator: React.ReactElement }> = ({ indicator }) => {
-  const active = useSyncExternalStore(subscribeProgress, isActive, serverIsActive);
-  return active ? indicator : undefined;
-};
 
 interface ProgressBarViewProps {
   ariaLabel: string;
