@@ -66,7 +66,7 @@ An async Server Component passed as an indicator makes its data part of the layo
 | `trickleSpeed`                   | `200`               | ms between trickle increments                                                                                     |
 | `speed`                          | `200`               | CSS transition duration (ms)                                                                                      |
 | `stallTimeoutMs`                 | `10000`             | Auto-finish timeout for starts with no observed navigation (ms)                                                   |
-| `inFlightTimeoutMs`              | `30000`             | Auto-finish timeout once a real navigation is in flight (ms)                                                      |
+| `inFlightTimeoutMs`              | `30000`             | Auto-finish timeout for an observed navigation (ms). Set to `false` to wait for commit or cancellation.           |
 
 ¹ These three props only remove the _early_, interaction-time start signal. On vinext the resulting navigation is still reported by the router and starts the bar unless `trackRouterReportedNavigations` is also `false`; set all four to `false` for fully manual control.
 

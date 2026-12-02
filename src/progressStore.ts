@@ -21,13 +21,8 @@ export interface ProgressOptions {
    * (e.g. a click whose navigation was canceled by user code).
    */
   stallTimeoutMs: number;
-  /**
-   * Replacement safety budget (ms) armed once a real in-flight navigation is
-   * observed. Longer than stallTimeoutMs so slow navigations are not cut off,
-   * but still bounded: a hung RSC fetch produces no settlement signal, and the
-   * bar must never be able to linger forever.
-   */
-  inFlightTimeoutMs: number;
+  /** Auto-finish a confirmed navigation after this many milliseconds, or wait for settlement with false. */
+  inFlightTimeoutMs: number | false;
 }
 
 export const defaultProgressOptions: ProgressOptions = {
@@ -123,13 +118,6 @@ export function finishProgress(): void {
   }, options.speed * 2);
 }
 
-/**
- * Switch the safety timer to the longer in-flight budget. Called when a real
- * in-flight navigation is observed (vinext set a pending pathname): the
- * settlement watcher and commit watcher finish the bar on commit or abort, so
- * a slow navigation must not be cut off by the short stall budget — but a
- * hung fetch never settles, so some bound must remain armed.
- */
 export function markNavigationInFlight(): void {
   if (snapshot.phase !== 'active') return;
   inFlightNavigation = true;
@@ -179,13 +167,9 @@ export function getProgressStartCount(): number {
 }
 
 function restartStallTimer(): void {
-  clearTimeout(stallTimer);
-  stallTimer = setTimeout(
-    () => {
-      finishProgress();
-    },
-    inFlightNavigation ? options.inFlightTimeoutMs : options.stallTimeoutMs
-  );
+  disarmStallTimer();
+  const timeout = inFlightNavigation ? options.inFlightTimeoutMs : options.stallTimeoutMs;
+  if (timeout !== false) stallTimer = setTimeout(finishProgress, timeout);
 }
 
 function disarmStallTimer(): void {
