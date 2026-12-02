@@ -21,8 +21,8 @@ export interface ProgressOptions {
    * (e.g. a click whose navigation was canceled by user code).
    */
   stallTimeoutMs: number;
-  /** Auto-finish a confirmed navigation after this many milliseconds, or wait for settlement with false. */
-  inFlightTimeoutMs: number | false;
+  /** Auto-finish a confirmed navigation after this many milliseconds, or wait for settlement with Infinity. */
+  inFlightTimeoutMs: number;
 }
 
 export const defaultProgressOptions: ProgressOptions = {
@@ -169,7 +169,7 @@ export function getProgressStartCount(): number {
 function restartStallTimer(): void {
   disarmStallTimer();
   const timeout = inFlightNavigation ? options.inFlightTimeoutMs : options.stallTimeoutMs;
-  if (timeout !== false) stallTimer = setTimeout(finishProgress, timeout);
+  if (timeout !== Number.POSITIVE_INFINITY) stallTimer = setTimeout(finishProgress, timeout);
 }
 
 function disarmStallTimer(): void {

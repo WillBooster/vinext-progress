@@ -16,7 +16,7 @@ vinext-progress takes the opposite approach:
 
 - **Finish** — observes the URL commit through `usePathname()` / `useSearchParams()`, which vinext (and Next.js) guarantee to update exactly once per committed navigation. Covers `<Link>`, `router.push`/`replace`, `redirect()`, server actions, and back/forward. No patching.
 - **Start** — a document-level click listener that mirrors the router's own link-acceptance rules (same-origin, not `target=_blank`, not `download`, not modified clicks, not hash-only), a submit listener for GET form navigations (`next/form`), plus a wrapper around vinext's public `appRouterInstance` so programmatic `router.push`/`router.replace` also show the bar. On vinext, any navigation the router itself reports as in-flight also starts the bar — covering back/forward traversals that refetch, server-action redirects, `router.refresh()`, and same-URL navigations (which vinext really does refetch). Disable with `trackRouterReportedNavigations={false}`.
-- **Navigation settlement** — the bar finishes when vinext commits or cancels a navigation, including a redirect back to the current URL. A stall timeout clears starts that never become a navigation. By default a confirmed navigation has a separate 30-second timeout. Setting `inFlightTimeoutMs={false}` keeps the bar visible while the router reports a pending navigation, even if a fetch hangs indefinitely.
+- **Navigation settlement** — the bar finishes when vinext commits or cancels a navigation, including a redirect back to the current URL. A stall timeout clears starts that never become a navigation. By default a confirmed navigation has a separate 30-second timeout. Setting `inFlightTimeoutMs={Infinity}` keeps the bar visible while the router reports a pending navigation, even if a fetch hangs indefinitely.
 
 Additional properties:
 
@@ -66,7 +66,7 @@ An async Server Component passed as an indicator makes its data part of the layo
 | `trickleSpeed`                   | `200`               | ms between trickle increments                                                                                     |
 | `speed`                          | `200`               | CSS transition duration (ms)                                                                                      |
 | `stallTimeoutMs`                 | `10000`             | Auto-finish timeout for starts with no observed navigation (ms)                                                   |
-| `inFlightTimeoutMs`              | `30000`             | Auto-finish timeout for an observed navigation (ms). Set to `false` to wait for commit or cancellation.           |
+| `inFlightTimeoutMs`              | `30000`             | Auto-finish timeout for an observed navigation (ms). Set to `Infinity` to wait for commit or cancellation.        |
 
 ¹ These three props only remove the _early_, interaction-time start signal. On vinext the resulting navigation is still reported by the router and starts the bar unless `trackRouterReportedNavigations` is also `false`; set all four to `false` for fully manual control.
 
