@@ -160,12 +160,39 @@ interface ClientNavigationStateLike {
   pendingPathname?: string | null;
 }
 
-let pendingSequence: number | undefined;
-let navigationStartSequence = 0;
-const interactionStarts = new WeakMap<Event, number>();
+type RuntimeNavigate = (href: string, ...args: unknown[]) => unknown;
+interface RuntimeFunctions {
+  navigate?: RuntimeNavigate;
+}
+
+let activeDestination: URL | undefined;
+const capturedDestinations = new WeakMap<Event, URL | undefined>();
+const navigationWrappers = new WeakSet<RuntimeNavigate>();
 
 export function captureInteraction(event: Event): void {
-  interactionStarts.set(event, navigationStartSequence);
+  if (routerReportedTrackingEnabled) return;
+  const runtime = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.navigationRuntime')] as
+    | { functions?: RuntimeFunctions }
+    | undefined;
+  const functions = runtime?.functions;
+  const navigate = functions?.navigate;
+  if (!functions || typeof navigate !== 'function') return;
+  if (!navigationWrappers.has(navigate)) {
+    const wrapper: RuntimeNavigate = function (this: RuntimeFunctions, href, ...args) {
+      // vinext's navigateRsc receives depth, navigation kind, history mode,
+      // previous URL and programmaticTransition after its canonical browser URL.
+      const kind = args[1];
+      const programmatic = args[4];
+      activeDestination =
+        kind === 'navigate' && !programmatic && URL.canParse(href, location.href)
+          ? new URL(href, location.href)
+          : undefined;
+      return navigate.call(this, href, ...args);
+    };
+    if (!Reflect.set(functions, 'navigate', wrapper)) return;
+    navigationWrappers.add(wrapper);
+  }
+  capturedDestinations.set(event, activeDestination);
 }
 
 /**
@@ -205,7 +232,7 @@ export function watchNavigationSettlement(): void {
     set: (value: string | null) => {
       const previous = pendingPathname;
       pendingPathname = value;
-      if (value === null) pendingSequence = undefined;
+      if (value === null) activeDestination = undefined;
       // Only a non-null → null transition is a settlement: vinext also writes
       // null over null on idle commits (external history.pushState/replaceState,
       // hash-only commits), which must not finish a manually started bar or one
@@ -221,7 +248,6 @@ export function watchNavigationSettlement(): void {
           if (pendingPathname === null) finishNavigationProgress();
         });
       } else if (value !== null) {
-        pendingSequence = ++navigationStartSequence;
         // The in-flight timeout also applies when an interaction listener started
         // the bar and the consumer disabled router-reported starts.
         queueMicrotask(() => {
@@ -248,6 +274,13 @@ function maybeStartForHref(href: string, event?: Event): void {
   // covered: the settlement watcher starts the bar once the router reports it.
   if (url.pathname === globalThis.location.pathname && url.search === globalThis.location.search) return;
   startProgress();
-  const before = event && interactionStarts.get(event);
-  if (pendingSequence !== undefined && before !== undefined && before < pendingSequence) markNavigationInFlight();
+  if (
+    event &&
+    capturedDestinations.has(event) &&
+    activeDestination &&
+    activeDestination !== capturedDestinations.get(event) &&
+    activeDestination.pathname === url.pathname &&
+    activeDestination.search === url.search
+  )
+    markNavigationInFlight();
 }
