@@ -165,8 +165,8 @@ interface RuntimeFunctions {
   navigate?: RuntimeNavigate;
 }
 
-let activeDestination: URL | undefined;
-const capturedDestinations = new WeakMap<Event, URL | undefined>();
+let activeInteraction: symbol | undefined;
+const capturedInteractions = new WeakMap<Event, symbol | undefined>();
 const navigationWrappers = new WeakSet<RuntimeNavigate>();
 
 export function captureInteraction(event: Event): void {
@@ -183,16 +183,13 @@ export function captureInteraction(event: Event): void {
       // previous URL and programmaticTransition after its canonical browser URL.
       const kind = args[1];
       const programmatic = args[4];
-      activeDestination =
-        kind === 'navigate' && !programmatic && URL.canParse(href, location.href)
-          ? new URL(href, location.href)
-          : undefined;
+      activeInteraction = kind === 'navigate' && !programmatic ? Symbol() : undefined;
       return navigate.call(this, href, ...args);
     };
     if (!Reflect.set(functions, 'navigate', wrapper)) return;
     navigationWrappers.add(wrapper);
   }
-  capturedDestinations.set(event, activeDestination);
+  capturedInteractions.set(event, activeInteraction);
 }
 
 /**
@@ -232,7 +229,7 @@ export function watchNavigationSettlement(): void {
     set: (value: string | null) => {
       const previous = pendingPathname;
       pendingPathname = value;
-      if (value === null) activeDestination = undefined;
+      if (value === null) activeInteraction = undefined;
       // Only a non-null → null transition is a settlement: vinext also writes
       // null over null on idle commits (external history.pushState/replaceState,
       // hash-only commits), which must not finish a manually started bar or one
@@ -276,11 +273,9 @@ function maybeStartForHref(href: string, event?: Event): void {
   startProgress();
   if (
     event &&
-    capturedDestinations.has(event) &&
-    activeDestination &&
-    activeDestination !== capturedDestinations.get(event) &&
-    activeDestination.pathname === url.pathname &&
-    activeDestination.search === url.search
+    capturedInteractions.has(event) &&
+    activeInteraction &&
+    activeInteraction !== capturedInteractions.get(event)
   )
     markNavigationInFlight();
 }
