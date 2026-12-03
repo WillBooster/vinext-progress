@@ -1,4 +1,11 @@
-import { finishNavigationProgress, markNavigationInFlight, startProgress } from './progressStore.js';
+import {
+  claimNavigationProgress,
+  finishNavigationProgress,
+  finishRouterOperation,
+  getProgressStartCount,
+  markNavigationInFlight,
+  startProgress,
+} from './progressStore.js';
 
 /**
  * Start the bar when a same-origin, different-URL link is clicked.
@@ -7,6 +14,7 @@ import { finishNavigationProgress, markNavigationInFlight, startProgress } from 
  * hash-only / same-URL clicks never trigger the bar.
  */
 export function handleDocumentClick(event: MouseEvent): void {
+  if (waitForRouterOperation && event.defaultPrevented) return;
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const target = event.target instanceof Element ? event.target : undefined;
   const anchor = target?.closest('a');
@@ -18,7 +26,7 @@ export function handleDocumentClick(event: MouseEvent): void {
   if (anchor.target && anchor.target !== '_self') return;
   const rawHref = anchor.getAttribute('href');
   if (!rawHref || rawHref.startsWith('#')) return;
-  maybeStartForHref(anchor.href);
+  maybeStartForInteraction(event, anchor.href);
 }
 
 /**
@@ -35,6 +43,7 @@ export function handleDocumentClick(event: MouseEvent): void {
  * still hit the same-URL skip.
  */
 export function handleDocumentSubmit(event: SubmitEvent): void {
+  if (waitForRouterOperation && event.defaultPrevented) return;
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
   const submitter = event.submitter;
@@ -60,7 +69,7 @@ export function handleDocumentSubmit(event: SubmitEvent): void {
     // File entries contribute their file name, mirroring vinext's behavior.
     url.searchParams.append(key, typeof value === 'string' ? value : (value as unknown as File).name);
   }
-  maybeStartForHref(url.href);
+  maybeStartForInteraction(event, url.href);
 }
 
 /**
@@ -124,7 +133,7 @@ const routerMethods = ['push', 'replace'] as const;
  * property. An accessor never has `writable: true`, so it is conservatively treated as
  * non-replaceable.
  */
-function isMethodReplaceable(router: AppRouterLike, method: (typeof routerMethods)[number]): boolean {
+function isMethodReplaceable(router: object, method: string): boolean {
   for (let object: object | null = router; object !== null; object = Object.getPrototypeOf(object)) {
     const descriptor = Object.getOwnPropertyDescriptor(object, method);
     if (!descriptor) continue;
@@ -156,6 +165,117 @@ function patchRouterObject(router: AppRouterLike | undefined): void {
   }
 }
 
+type RouterNavigate = (...args: unknown[]) => unknown;
+
+const observedRouterMethods = new WeakSet<RouterNavigate>();
+let waitForRouterOperation = false;
+interface RouterOperation {
+  token: symbol;
+  discarded: boolean;
+  hasCommittedPath: boolean;
+  canBeRestoredOver: boolean;
+}
+
+let activeOperation: RouterOperation | undefined;
+
+export function configureRouterOperationTracking(enabled: boolean): void {
+  waitForRouterOperation = false;
+  if (!enabled) return;
+  const runtime = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.navigationRuntime')] as
+    | { functions?: { navigate?: RouterNavigate; discardPendingNavigation?: RouterNavigate } }
+    | undefined;
+  const functions = runtime?.functions;
+  if (!functions) return;
+  for (const name of ['navigate', 'discardPendingNavigation'] as const) {
+    const original = functions[name];
+    if (typeof original !== 'function') return;
+    if (observedRouterMethods.has(original)) continue;
+    if (!isMethodReplaceable(functions, name)) return;
+    const wrapper = name === 'navigate' ? observeRouterNavigate(original) : observeRouterDiscard(original);
+    functions[name] = wrapper;
+    observedRouterMethods.add(wrapper);
+  }
+  watchSnapshotRestores();
+  waitForRouterOperation = watchingRestores;
+}
+
+let watchingRestores = false;
+
+// A synchronous history snapshot restore bypasses navigate and discard. vinext
+// publishes null here during popstate even when a shared prefetch stays alive.
+function watchSnapshotRestores(): void {
+  if (watchingRestores) return;
+  const key = '__VINEXT_RSC_PENDING__';
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+  if (descriptor ? !descriptor.configurable || !descriptor.writable : !Object.isExtensible(globalThis)) return;
+  let pending: unknown = descriptor?.value;
+  Object.defineProperty(globalThis, key, {
+    configurable: true,
+    enumerable: descriptor?.enumerable ?? true,
+    get: () => pending,
+    set: (value: unknown) => {
+      if (value === null && activeOperation?.canBeRestoredOver) void finishSnapshotRestore(activeOperation, pending);
+      pending = value;
+    },
+  });
+  watchingRestores = true;
+}
+
+async function finishSnapshotRestore(operation: RouterOperation, previousTraversal: unknown): Promise<void> {
+  if (previousTraversal instanceof Promise) {
+    // vinext also clears the slot in a traversal's finally handler. An already
+    // settled promise wins this race even if tracking began after that handler
+    // was registered. A still-pending traversal was superseded by a restore.
+    const pending = Symbol();
+    try {
+      if ((await Promise.race([previousTraversal, pending])) !== pending) return;
+    } catch {
+      return;
+    }
+  }
+  discardOperation(operation);
+}
+
+function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
+  return function (this: unknown, ...args) {
+    const operation = activeOperation;
+    const result = original.apply(this, args);
+    if (operation && !operation.hasCommittedPath) discardOperation(operation);
+    return result;
+  };
+}
+
+function discardOperation(operation: RouterOperation): void {
+  operation.discarded = true;
+  finishRouterOperation(operation.token);
+}
+
+function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
+  return function (this: unknown, ...args) {
+    if (!waitForRouterOperation) return original.apply(this, args);
+    const operation = { token: Symbol(), discarded: false, hasCommittedPath: false, canBeRestoredOver: false };
+    // vinext publishes a synchronous snapshot restore after mounting the restored
+    // tree. A navigation started in its layout effects belongs to the new tree.
+    queueMicrotask(() => {
+      operation.canBeRestoredOver = true;
+    });
+    activeOperation = operation;
+    claimNavigationProgress(operation.token);
+    const settle = (): void => {
+      if (activeOperation === operation) activeOperation = undefined;
+      finishRouterOperation(operation.token);
+    };
+    let result: unknown;
+    try {
+      result = original.apply(this, args);
+    } finally {
+      if (result instanceof Promise) void result.then(settle, settle);
+      else settle();
+    }
+    return result;
+  };
+}
+
 interface ClientNavigationStateLike {
   pendingPathname?: string | null;
 }
@@ -172,8 +292,9 @@ interface ClientNavigationStateLike {
  * vinext stores its navigation state on a window-global object (shared across
  * duplicated module copies, and created eagerly when its `next/navigation`
  * shim evaluates — which this library's own import guarantees happens before
- * this runs) and resets `pendingPathname` to null when a navigation commits or
- * aborts, so an accessor on that property observes every start and settlement.
+ * this runs). A same-URL history write can discard a fetch without clearing
+ * `pendingPathname`. A discarded operation can still await a shared prefetch,
+ * so unbounded waits observe the discard hook as well as the operation promise.
  * If vinext ever removes this internal, the accessor is simply never installed
  * and the interaction listeners + commit watcher + stall timeout still apply.
  */
@@ -181,7 +302,7 @@ export function watchNavigationSettlement(): void {
   const state = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.clientNavigationState')] as
     | ClientNavigationStateLike
     | undefined;
-  if (!state || !('pendingPathname' in state)) return;
+  if (!state) return;
   const descriptor = Object.getOwnPropertyDescriptor(state, 'pendingPathname');
   // `writable` also excludes an accessor (already installed); `configurable` keeps a future vinext that
   // seals this property from turning `defineProperty` into a TypeError that would crash the host app,
@@ -207,27 +328,46 @@ export function watchNavigationSettlement(): void {
         // finishNavigationProgress (not finishProgress): a bar the app claimed
         // via a manual start() — even one taking over this very navigation —
         // must survive the settlement, matching the commit watcher.
+        markOperationCommitted();
         queueMicrotask(() => {
           if (pendingPathname === null) finishNavigationProgress();
         });
       } else if (value !== null) {
-        // A real navigation is in flight: start the bar (idempotent when an
-        // interaction listener already did) and switch from the short stall
-        // budget to the longer in-flight budget — settlement or the commit
-        // watcher finishes the bar, so merely slow navigations are not cut
-        // off, but a hung fetch (which never settles) still cannot stick
-        // forever. Deferred and re-checked like the settlement above. The
-        // in-flight budget switch stays active even when the consumer opted
-        // out of router-reported starts, so a manually or listener-started
-        // bar still gets the longer budget.
+        // With router-reported starts disabled, only a bar already active when
+        // this signal is handled can acquire the in-flight budget.
         queueMicrotask(() => {
           if (pendingPathname === null) return;
-          if (routerReportedTrackingEnabled) startProgress();
-          markNavigationInFlight();
+          promoteNavigationProgress();
         });
       }
     },
   });
+}
+
+// A redirect may set another pending path after a shell commit. vinext keeps
+// that operation across history writes until its promise settles.
+function markOperationCommitted(): void {
+  if (activeOperation) activeOperation.hasCommittedPath = true;
+}
+
+function promoteNavigationProgress(): void {
+  const operation = waitForRouterOperation ? activeOperation : undefined;
+  if (operation?.discarded) return;
+  if (routerReportedTrackingEnabled) startProgress();
+  markNavigationInFlight(operation?.token);
+}
+
+function maybeStartForInteraction(event: Event, href: string): void {
+  if (!waitForRouterOperation) {
+    maybeStartForHref(href);
+    return;
+  }
+  const startCount = getProgressStartCount();
+  // Browsers can run microtasks between event listeners. A later task sees
+  // cancellations from listeners on window as well as those on document.
+  setTimeout(() => {
+    if (!event.defaultPrevented && getProgressStartCount() === startCount) maybeStartForHref(href);
+  }, 0);
 }
 
 function maybeStartForHref(href: string): void {

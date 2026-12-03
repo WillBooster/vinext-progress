@@ -2,9 +2,10 @@
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled as a fixed full-width top bar */
 import * as NextNavigation from 'next/navigation';
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, useEffect, useInsertionEffect, useLayoutEffect, useRef } from 'react';
 
 import {
+  configureRouterOperationTracking,
   handleDocumentClick,
   handleDocumentSubmit,
   patchAppRouter,
@@ -87,24 +88,17 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
   // Omitted props fall back to the documented defaults so that removing a
   // prop at runtime restores the default instead of keeping the stale value.
   const fullOptions = { ...defaultProgressOptions, ...definedEntries(progressOptions) };
+  if (!trackRouterReportedNavigations && fullOptions.inFlightTimeoutMs === Number.POSITIVE_INFINITY) {
+    fullOptions.inFlightTimeoutMs = defaultProgressOptions.inFlightTimeoutMs;
+  }
   if (globalThis.window !== undefined) {
     patchAppRouter(NextNavigation);
     watchNavigationSettlement();
-    // Configured during render (not only in the layout effect below): child
-    // effects run before parent effects, so a child's mount-time router.push
-    // would otherwise start the bar with default options or a stale tracking
-    // flag. These writes are idempotent and derived only from props, so a
-    // render that React replays (StrictMode) leaves the same values behind.
-    configureProgress(fullOptions);
-    setRouterTracking(trackRouterCalls);
-    setRouterReportedTracking(trackRouterReportedNavigations);
   }
 
-  // Re-assert the configuration on every commit: React may discard a render
-  // (Suspense, errors, superseded transitions) after the render-phase writes
-  // above ran with props that never commit; the next commit always lands here
-  // and restores the committed configuration.
-  useIsomorphicLayoutEffect(() => {
+  // Publish only committed options, before child layout effects can navigate.
+  useInsertionEffect(() => {
+    configureRouterOperationTracking(fullOptions.inFlightTimeoutMs === Number.POSITIVE_INFINITY);
     configureProgress(fullOptions);
     setRouterTracking(trackRouterCalls);
     setRouterReportedTracking(trackRouterReportedNavigations);

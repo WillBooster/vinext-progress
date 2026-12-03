@@ -22,10 +22,9 @@ export interface ProgressOptions {
    */
   stallTimeoutMs: number;
   /**
-   * Replacement safety budget (ms) armed once a real in-flight navigation is
-   * observed. Longer than stallTimeoutMs so slow navigations are not cut off,
-   * but still bounded: a hung RSC fetch produces no settlement signal, and the
-   * bar must never be able to linger forever.
+   * Milliseconds to allow a confirmed navigation. Infinity waits for settlement
+   * when router-reported tracking can observe vinext's operation, discards and
+   * history restores. Otherwise confirmed navigations use the 30-second default.
    */
   inFlightTimeoutMs: number;
 }
@@ -48,6 +47,7 @@ let trickleTimer: ReturnType<typeof setInterval> | undefined;
 let stallTimer: ReturnType<typeof setTimeout> | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let inFlightNavigation = false;
+let observedOperation: symbol | undefined;
 let navigationOwned = false;
 let startCount = 0;
 
@@ -79,6 +79,7 @@ export function startProgress(armSafetyTimeout = true): void {
       // Ownership left the navigation, so the next automatic start must begin
       // on the short stall budget instead of inheriting the in-flight one;
       // markNavigationInFlight re-upgrades it once its navigation is observed.
+      observedOperation = undefined;
       inFlightNavigation = false;
       disarmStallTimer();
     }
@@ -108,7 +109,7 @@ export function setProgress(value: number): void {
  * the documented takeover behavior is preserved.
  */
 export function finishNavigationProgress(): void {
-  if (navigationOwned) finishProgress();
+  if (navigationOwned && observedOperation === undefined) finishProgress();
 }
 
 /** Complete the bar: grow to 100%, fade out, then hide. No-op when idle. */
@@ -121,18 +122,20 @@ export function finishProgress(): void {
   }, options.speed * 2);
 }
 
-/**
- * Switch the safety timer to the longer in-flight budget. Called when a real
- * in-flight navigation is observed (vinext set a pending pathname): the
- * settlement watcher and commit watcher finish the bar on commit or abort, so
- * a slow navigation must not be cut off by the short stall budget — but a
- * hung fetch never settles, so some bound must remain armed.
- */
-export function markNavigationInFlight(): void {
+export function markNavigationInFlight(operation?: symbol): void {
   if (snapshot.phase !== 'active') return;
+  observedOperation = operation;
   inFlightNavigation = true;
   navigationOwned = true;
   restartStallTimer();
+}
+
+export function claimNavigationProgress(operation: symbol): void {
+  if (navigationOwned) observedOperation = operation;
+}
+
+export function finishRouterOperation(operation: symbol): void {
+  if (observedOperation === operation) finishProgress();
 }
 
 /** Immediately remove the bar without the completion animation. */
@@ -173,13 +176,13 @@ export function getProgressStartCount(): number {
 }
 
 function restartStallTimer(): void {
-  clearTimeout(stallTimer);
-  stallTimer = setTimeout(
-    () => {
-      finishProgress();
-    },
-    inFlightNavigation ? options.inFlightTimeoutMs : options.stallTimeoutMs
-  );
+  disarmStallTimer();
+  const timeout = inFlightNavigation ? options.inFlightTimeoutMs : options.stallTimeoutMs;
+  if (inFlightNavigation && timeout === Number.POSITIVE_INFINITY) {
+    if (!observedOperation) stallTimer = setTimeout(finishProgress, defaultProgressOptions.inFlightTimeoutMs);
+  } else {
+    stallTimer = setTimeout(finishProgress, timeout);
+  }
 }
 
 function disarmStallTimer(): void {
@@ -190,10 +193,6 @@ function disarmStallTimer(): void {
 function update(phase: ProgressPhase, value: number): void {
   if (snapshot.phase === phase && snapshot.value === value) return;
   snapshot = { phase, value };
-  // Iterating the Set directly is safe: mutation during iteration is well-defined (entries deleted
-  // meanwhile are skipped), and a copy would allocate on every trickle tick. Re-entrant updates are
-  // not a concern either: `subscribeProgress` is not part of the public API, so the only listener is
-  // the bar's DOM painter, which reads the snapshot without mutating the store.
   for (const listener of listeners) listener();
 }
 
@@ -202,6 +201,7 @@ function clearTimers(): void {
   clearTimeout(stallTimer);
   clearTimeout(idleTimer);
   trickleTimer = stallTimer = idleTimer = undefined;
+  observedOperation = undefined;
   inFlightNavigation = false;
   navigationOwned = false;
 }
