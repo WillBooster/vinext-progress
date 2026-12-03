@@ -1,4 +1,5 @@
 import {
+  claimNavigationProgress,
   finishNavigationProgress,
   finishRouterOperation,
   markNavigationInFlight,
@@ -204,6 +205,7 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
     if (!waitForRouterOperation) return original.apply(this, args);
     const operation = { token: Symbol(), discarded: false };
     activeOperation = operation;
+    claimNavigationProgress(operation.token);
     const settle = (): void => {
       if (activeOperation === operation) activeOperation = undefined;
       finishRouterOperation(operation.token);

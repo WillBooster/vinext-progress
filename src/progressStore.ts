@@ -126,6 +126,10 @@ export function markNavigationInFlight(operation?: symbol): void {
   restartStallTimer();
 }
 
+export function claimNavigationProgress(operation: symbol): void {
+  if (navigationOwned) observedOperation = operation;
+}
+
 export function finishRouterOperation(operation: symbol): void {
   if (observedOperation === operation) finishNavigationProgress();
 }
