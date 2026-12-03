@@ -208,28 +208,32 @@ function watchSnapshotRestores(): void {
   const key = '__VINEXT_RSC_PENDING__';
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
   if (descriptor ? !descriptor.configurable || !descriptor.writable : !Object.isExtensible(globalThis)) return;
-  let pending: unknown;
-  let settled = false;
-  const setPending = (value: unknown): void => {
-    // The other null write is the cleanup of a completed asynchronous
-    // traversal. It can run after a newer operation has already started.
-    if (value === null && !settled && activeOperation?.canBeRestoredOver) discardOperation(activeOperation);
-    pending = value;
-    settled = false;
-    if (!(value instanceof Promise)) return;
-    const onSettle = (): void => {
-      if (pending === value) settled = true;
-    };
-    void value.then(onSettle, onSettle);
-  };
-  setPending(descriptor?.value);
+  let pending: unknown = descriptor?.value;
   Object.defineProperty(globalThis, key, {
     configurable: true,
     enumerable: descriptor?.enumerable ?? true,
     get: () => pending,
-    set: setPending,
+    set: (value: unknown) => {
+      if (value === null && activeOperation?.canBeRestoredOver) void finishSnapshotRestore(activeOperation, pending);
+      pending = value;
+    },
   });
   watchingRestores = true;
+}
+
+async function finishSnapshotRestore(operation: RouterOperation, previousTraversal: unknown): Promise<void> {
+  if (previousTraversal instanceof Promise) {
+    // vinext also clears the slot in a traversal's finally handler. An already
+    // settled promise wins this race even if tracking began after that handler
+    // was registered. A still-pending traversal was superseded by a restore.
+    const pending = Symbol();
+    try {
+      if ((await Promise.race([previousTraversal, pending])) !== pending) return;
+    } catch {
+      return;
+    }
+  }
+  discardOperation(operation);
 }
 
 function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
