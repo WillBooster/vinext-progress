@@ -105,7 +105,7 @@ export function setProgress(value: number): void {
  * the documented takeover behavior is preserved.
  */
 export function finishNavigationProgress(): void {
-  if (navigationOwned) finishProgress();
+  if (navigationOwned && observedOperation === undefined) finishProgress();
 }
 
 /** Complete the bar: grow to 100%, fade out, then hide. No-op when idle. */
@@ -131,7 +131,7 @@ export function claimNavigationProgress(operation: symbol): void {
 }
 
 export function finishRouterOperation(operation: symbol): void {
-  if (observedOperation === operation) finishNavigationProgress();
+  if (observedOperation === operation) finishProgress();
 }
 
 /** Immediately remove the bar without the completion animation. */
