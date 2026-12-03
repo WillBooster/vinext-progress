@@ -169,7 +169,14 @@ type RouterNavigate = (...args: unknown[]) => unknown;
 
 const observedRouterMethods = new WeakSet<RouterNavigate>();
 let waitForRouterOperation = false;
-let activeOperation: { token: symbol; discarded: boolean; hasCommittedPath: boolean } | undefined;
+interface RouterOperation {
+  token: symbol;
+  discarded: boolean;
+  hasCommittedPath: boolean;
+  canBeRestoredOver: boolean;
+}
+
+let activeOperation: RouterOperation | undefined;
 
 export function configureRouterOperationTracking(enabled: boolean): void {
   waitForRouterOperation = false;
@@ -206,7 +213,7 @@ function watchSnapshotRestores(): void {
   const setPending = (value: unknown): void => {
     // The other null write is the cleanup of a completed asynchronous
     // traversal. It can run after a newer operation has already started.
-    if (value === null && !settled && activeOperation) discardOperation(activeOperation);
+    if (value === null && !settled && activeOperation?.canBeRestoredOver) discardOperation(activeOperation);
     pending = value;
     settled = false;
     if (!(value instanceof Promise)) return;
@@ -234,7 +241,7 @@ function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
   };
 }
 
-function discardOperation(operation: NonNullable<typeof activeOperation>): void {
+function discardOperation(operation: RouterOperation): void {
   operation.discarded = true;
   finishRouterOperation(operation.token);
 }
@@ -242,7 +249,12 @@ function discardOperation(operation: NonNullable<typeof activeOperation>): void 
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     if (!waitForRouterOperation) return original.apply(this, args);
-    const operation = { token: Symbol(), discarded: false, hasCommittedPath: false };
+    const operation = { token: Symbol(), discarded: false, hasCommittedPath: false, canBeRestoredOver: false };
+    // vinext publishes a synchronous snapshot restore after mounting the restored
+    // tree. A navigation started in its layout effects belongs to the new tree.
+    queueMicrotask(() => {
+      operation.canBeRestoredOver = true;
+    });
     activeOperation = operation;
     claimNavigationProgress(operation.token);
     const settle = (): void => {
