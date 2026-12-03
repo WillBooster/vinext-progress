@@ -188,19 +188,55 @@ export function configureRouterOperationTracking(enabled: boolean): void {
     functions[name] = wrapper;
     observedRouterMethods.add(wrapper);
   }
-  waitForRouterOperation = true;
+  watchSnapshotRestores();
+  waitForRouterOperation = watchingRestores;
+}
+
+let watchingRestores = false;
+
+// A synchronous history snapshot restore bypasses navigate and discard. vinext
+// publishes null here during popstate even when a shared prefetch stays alive.
+function watchSnapshotRestores(): void {
+  if (watchingRestores) return;
+  const key = '__VINEXT_RSC_PENDING__';
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+  if (descriptor ? !descriptor.configurable || !descriptor.writable : !Object.isExtensible(globalThis)) return;
+  let pending: unknown;
+  let settled = false;
+  const setPending = (value: unknown): void => {
+    // The other null write is the cleanup of a completed asynchronous
+    // traversal. It can run after a newer operation has already started.
+    if (value === null && !settled && activeOperation) discardOperation(activeOperation);
+    pending = value;
+    settled = false;
+    if (!(value instanceof Promise)) return;
+    const onSettle = (): void => {
+      if (pending === value) settled = true;
+    };
+    void value.then(onSettle, onSettle);
+  };
+  setPending(descriptor?.value);
+  Object.defineProperty(globalThis, key, {
+    configurable: true,
+    enumerable: descriptor?.enumerable ?? true,
+    get: () => pending,
+    set: setPending,
+  });
+  watchingRestores = true;
 }
 
 function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     const operation = activeOperation;
     const result = original.apply(this, args);
-    if (operation && !operation.hasCommittedPath) {
-      operation.discarded = true;
-      finishRouterOperation(operation.token);
-    }
+    if (operation && !operation.hasCommittedPath) discardOperation(operation);
     return result;
   };
+}
+
+function discardOperation(operation: NonNullable<typeof activeOperation>): void {
+  operation.discarded = true;
+  finishRouterOperation(operation.token);
 }
 
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
