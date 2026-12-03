@@ -18,7 +18,7 @@ export function handleDocumentClick(event: MouseEvent): void {
   if (anchor.target && anchor.target !== '_self') return;
   const rawHref = anchor.getAttribute('href');
   if (!rawHref || rawHref.startsWith('#')) return;
-  maybeStartForHref(anchor.href);
+  maybeStartForHref(anchor.href, event);
 }
 
 /**
@@ -60,7 +60,7 @@ export function handleDocumentSubmit(event: SubmitEvent): void {
     // File entries contribute their file name, mirroring vinext's behavior.
     url.searchParams.append(key, typeof value === 'string' ? value : (value as unknown as File).name);
   }
-  maybeStartForHref(url.href);
+  maybeStartForHref(url.href, event);
 }
 
 /**
@@ -160,7 +160,13 @@ interface ClientNavigationStateLike {
   pendingPathname?: string | null;
 }
 
-let observedNavigationState: ClientNavigationStateLike | undefined;
+let pendingSequence: number | undefined;
+let navigationStartSequence = 0;
+const interactionStarts = new WeakMap<Event, number>();
+
+export function captureInteraction(event: Event): void {
+  interactionStarts.set(event, navigationStartSequence);
+}
 
 /**
  * Start the bar whenever the router itself reports an in-flight navigation and
@@ -199,6 +205,7 @@ export function watchNavigationSettlement(): void {
     set: (value: string | null) => {
       const previous = pendingPathname;
       pendingPathname = value;
+      if (value === null) pendingSequence = undefined;
       // Only a non-null → null transition is a settlement: vinext also writes
       // null over null on idle commits (external history.pushState/replaceState,
       // hash-only commits), which must not finish a manually started bar or one
@@ -214,6 +221,7 @@ export function watchNavigationSettlement(): void {
           if (pendingPathname === null) finishNavigationProgress();
         });
       } else if (value !== null) {
+        pendingSequence = ++navigationStartSequence;
         // The in-flight timeout also applies when an interaction listener started
         // the bar and the consumer disabled router-reported starts.
         queueMicrotask(() => {
@@ -224,10 +232,9 @@ export function watchNavigationSettlement(): void {
       }
     },
   });
-  observedNavigationState = state;
 }
 
-function maybeStartForHref(href: string): void {
+function maybeStartForHref(href: string, event?: Event): void {
   let url: URL;
   try {
     url = new URL(href, globalThis.location.href);
@@ -241,5 +248,6 @@ function maybeStartForHref(href: string): void {
   // covered: the settlement watcher starts the bar once the router reports it.
   if (url.pathname === globalThis.location.pathname && url.search === globalThis.location.search) return;
   startProgress();
-  if (observedNavigationState?.pendingPathname === url.pathname) markNavigationInFlight();
+  const before = event && interactionStarts.get(event);
+  if (pendingSequence !== undefined && before !== undefined && before < pendingSequence) markNavigationInFlight();
 }

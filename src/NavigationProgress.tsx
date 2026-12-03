@@ -5,6 +5,7 @@ import * as NextNavigation from 'next/navigation';
 import { Component, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import {
+  captureInteraction,
   handleDocumentClick,
   handleDocumentSubmit,
   patchAppRouter,
@@ -116,16 +117,20 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
 
   useEffect(() => {
     if (!trackLinkClicks) return;
+    document.addEventListener('click', captureInteraction, true);
     document.addEventListener('click', handleDocumentClick);
     return () => {
+      document.removeEventListener('click', captureInteraction, true);
       document.removeEventListener('click', handleDocumentClick);
     };
   }, [trackLinkClicks]);
 
   useEffect(() => {
     if (!trackFormSubmits) return;
+    document.addEventListener('submit', captureInteraction, true);
     document.addEventListener('submit', handleDocumentSubmit);
     return () => {
+      document.removeEventListener('submit', captureInteraction, true);
       document.removeEventListener('submit', handleDocumentSubmit);
     };
   }, [trackFormSubmits]);
