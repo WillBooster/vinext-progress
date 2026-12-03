@@ -169,7 +169,7 @@ type RouterNavigate = (...args: unknown[]) => unknown;
 
 const observedRouterMethods = new WeakSet<RouterNavigate>();
 let waitForRouterOperation = false;
-let activeOperation: { token: symbol; discarded: boolean; pendingPathCleared: boolean } | undefined;
+let activeOperation: { token: symbol; discarded: boolean; hasCommittedPath: boolean } | undefined;
 
 export function configureRouterOperationTracking(enabled: boolean): void {
   waitForRouterOperation = false;
@@ -195,7 +195,7 @@ function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     const operation = activeOperation;
     const result = original.apply(this, args);
-    if (operation && !operation.pendingPathCleared) {
+    if (operation && !operation.hasCommittedPath) {
       operation.discarded = true;
       finishRouterOperation(operation.token);
     }
@@ -206,7 +206,7 @@ function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     if (!waitForRouterOperation) return original.apply(this, args);
-    const operation = { token: Symbol(), discarded: false, pendingPathCleared: false };
+    const operation = { token: Symbol(), discarded: false, hasCommittedPath: false };
     activeOperation = operation;
     claimNavigationProgress(operation.token);
     const settle = (): void => {
@@ -265,7 +265,6 @@ export function watchNavigationSettlement(): void {
     set: (value: string | null) => {
       const previous = pendingPathname;
       pendingPathname = value;
-      recordOperationPath(previous, value);
       // Only a non-null → null transition is a settlement: vinext also writes
       // null over null on idle commits (external history.pushState/replaceState,
       // hash-only commits), which must not finish a manually started bar or one
@@ -277,6 +276,7 @@ export function watchNavigationSettlement(): void {
         // finishNavigationProgress (not finishProgress): a bar the app claimed
         // via a manual start() — even one taking over this very navigation —
         // must survive the settlement, matching the commit watcher.
+        markOperationCommitted();
         queueMicrotask(() => {
           if (pendingPathname === null) finishNavigationProgress();
         });
@@ -292,10 +292,10 @@ export function watchNavigationSettlement(): void {
   });
 }
 
-function recordOperationPath(previous: string | null, pathname: string | null): void {
-  // A history write still calls the void discard hook after vinext commits a
-  // streamed shell, even though the router keeps that operation alive.
-  if (activeOperation && previous !== pathname) activeOperation.pendingPathCleared = pathname === null;
+// A redirect may set another pending path after a shell commit. vinext keeps
+// that operation across history writes until its promise settles.
+function markOperationCommitted(): void {
+  if (activeOperation) activeOperation.hasCommittedPath = true;
 }
 
 function promoteNavigationProgress(): void {
