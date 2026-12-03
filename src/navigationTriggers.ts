@@ -18,7 +18,7 @@ export function handleDocumentClick(event: MouseEvent): void {
   if (anchor.target && anchor.target !== '_self') return;
   const rawHref = anchor.getAttribute('href');
   if (!rawHref || rawHref.startsWith('#')) return;
-  maybeStartForHref(anchor.href, event);
+  maybeStartForHref(anchor.href);
 }
 
 /**
@@ -60,7 +60,7 @@ export function handleDocumentSubmit(event: SubmitEvent): void {
     // File entries contribute their file name, mirroring vinext's behavior.
     url.searchParams.append(key, typeof value === 'string' ? value : (value as unknown as File).name);
   }
-  maybeStartForHref(url.href, event);
+  maybeStartForHref(url.href);
 }
 
 /**
@@ -160,38 +160,6 @@ interface ClientNavigationStateLike {
   pendingPathname?: string | null;
 }
 
-type RuntimeNavigate = (href: string, ...args: unknown[]) => unknown;
-interface RuntimeFunctions {
-  navigate?: RuntimeNavigate;
-}
-
-let activeInteraction: symbol | undefined;
-const capturedInteractions = new WeakMap<Event, symbol | undefined>();
-const navigationWrappers = new WeakSet<RuntimeNavigate>();
-
-export function captureInteraction(event: Event): void {
-  if (routerReportedTrackingEnabled) return;
-  const runtime = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.navigationRuntime')] as
-    | { functions?: RuntimeFunctions }
-    | undefined;
-  const functions = runtime?.functions;
-  const navigate = functions?.navigate;
-  if (!functions || typeof navigate !== 'function') return;
-  if (!navigationWrappers.has(navigate)) {
-    const wrapper: RuntimeNavigate = function (this: RuntimeFunctions, href, ...args) {
-      // vinext's navigateRsc receives depth, navigation kind, history mode,
-      // previous URL and programmaticTransition after its canonical browser URL.
-      const kind = args[1];
-      const programmatic = args[4];
-      activeInteraction = kind === 'navigate' && !programmatic ? Symbol() : undefined;
-      return navigate.call(this, href, ...args);
-    };
-    if (!Reflect.set(functions, 'navigate', wrapper)) return;
-    navigationWrappers.add(wrapper);
-  }
-  capturedInteractions.set(event, activeInteraction);
-}
-
 /**
  * Start the bar whenever the router itself reports an in-flight navigation and
  * finish it whenever a navigation settles. Starting here covers navigations
@@ -209,7 +177,6 @@ export function captureInteraction(event: Event): void {
  * If vinext ever removes this internal, the accessor is simply never installed
  * and the interaction listeners + commit watcher + stall timeout still apply.
  */
-// code-gauge-allow functionCognitiveComplexity -- The accessor and its deferred callbacks share the pending path to distinguish starts, settlements and idle writes.
 export function watchNavigationSettlement(): void {
   const state = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.clientNavigationState')] as
     | ClientNavigationStateLike
@@ -229,7 +196,6 @@ export function watchNavigationSettlement(): void {
     set: (value: string | null) => {
       const previous = pendingPathname;
       pendingPathname = value;
-      if (value === null) activeInteraction = undefined;
       // Only a non-null → null transition is a settlement: vinext also writes
       // null over null on idle commits (external history.pushState/replaceState,
       // hash-only commits), which must not finish a manually started bar or one
@@ -245,8 +211,15 @@ export function watchNavigationSettlement(): void {
           if (pendingPathname === null) finishNavigationProgress();
         });
       } else if (value !== null) {
-        // The in-flight timeout also applies when an interaction listener started
-        // the bar and the consumer disabled router-reported starts.
+        // A real navigation is in flight: start the bar (idempotent when an
+        // interaction listener already did) and switch from the short stall
+        // budget to the longer in-flight budget — settlement or the commit
+        // watcher finishes the bar, so merely slow navigations are not cut
+        // off, but a hung fetch (which never settles) still cannot stick
+        // forever. Deferred and re-checked like the settlement above. The
+        // in-flight budget switch stays active even when the consumer opted
+        // out of router-reported starts, so a manually or listener-started
+        // bar still gets the longer budget.
         queueMicrotask(() => {
           if (pendingPathname === null) return;
           if (routerReportedTrackingEnabled) startProgress();
@@ -257,7 +230,7 @@ export function watchNavigationSettlement(): void {
   });
 }
 
-function maybeStartForHref(href: string, event?: Event): void {
+function maybeStartForHref(href: string): void {
   let url: URL;
   try {
     url = new URL(href, globalThis.location.href);
@@ -271,11 +244,4 @@ function maybeStartForHref(href: string, event?: Event): void {
   // covered: the settlement watcher starts the bar once the router reports it.
   if (url.pathname === globalThis.location.pathname && url.search === globalThis.location.search) return;
   startProgress();
-  if (
-    event &&
-    capturedInteractions.has(event) &&
-    activeInteraction &&
-    activeInteraction !== capturedInteractions.get(event)
-  )
-    markNavigationInFlight();
 }

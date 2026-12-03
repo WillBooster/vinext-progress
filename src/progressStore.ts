@@ -21,7 +21,7 @@ export interface ProgressOptions {
    * (e.g. a click whose navigation was canceled by user code).
    */
   stallTimeoutMs: number;
-  /** Auto-finish a confirmed navigation after this many milliseconds, or wait for settlement with Infinity. */
+  /** Milliseconds to allow a confirmed navigation. Infinity waits for settlement when router-reported tracking is enabled. */
   inFlightTimeoutMs: number;
 }
 
@@ -45,7 +45,6 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let inFlightNavigation = false;
 let navigationOwned = false;
 let startCount = 0;
-let activePeriod = 0;
 
 /**
  * Start (or keep) the progress bar and begin trickling toward `maximum`. No-op on the server.
@@ -82,7 +81,6 @@ export function startProgress(armSafetyTimeout = true): void {
   }
   clearTimers();
   navigationOwned = armSafetyTimeout;
-  activePeriod = startCount;
   update('active', options.minimum);
   trickleTimer = setInterval(() => {
     setProgress(snapshot.value + (options.maximum - snapshot.value) * 0.1);
@@ -149,10 +147,6 @@ export function subscribeProgress(listener: () => void): () => void {
   };
 }
 
-export function getActiveProgressPeriod(): number {
-  return snapshot.phase === 'active' ? activePeriod : 0;
-}
-
 export function getProgressSnapshot(): ProgressSnapshot {
   return snapshot;
 }
@@ -169,7 +163,7 @@ export function getProgressStartCount(): number {
 function restartStallTimer(): void {
   disarmStallTimer();
   const timeout = inFlightNavigation ? options.inFlightTimeoutMs : options.stallTimeoutMs;
-  if (timeout !== Number.POSITIVE_INFINITY) stallTimer = setTimeout(finishProgress, timeout);
+  if (!inFlightNavigation || timeout !== Number.POSITIVE_INFINITY) stallTimer = setTimeout(finishProgress, timeout);
 }
 
 function disarmStallTimer(): void {

@@ -2,10 +2,9 @@
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- <progress> cannot be styled as a fixed full-width top bar */
 import * as NextNavigation from 'next/navigation';
-import { Component, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 
 import {
-  captureInteraction,
   handleDocumentClick,
   handleDocumentSubmit,
   patchAppRouter,
@@ -18,7 +17,6 @@ import {
   defaultProgressOptions,
   definedEntries,
   finishNavigationProgress,
-  getActiveProgressPeriod,
   getProgressSnapshot,
   getProgressStartCount,
   subscribeProgress,
@@ -34,8 +32,6 @@ if (globalThis.window !== undefined) {
 }
 
 export interface NavigationProgressProps extends Partial<ProgressOptions> {
-  /** Replaces the built-in bar during automatic or manually started progress. The element supplies its own accessible name, positioning and styling. */
-  indicator?: React.ReactElement;
   /** Bar color. Any CSS color, including custom properties (e.g. `var(--brand)`). */
   color?: string;
   /** Bar height in pixels. */
@@ -75,7 +71,6 @@ export interface NavigationProgressProps extends Partial<ProgressOptions> {
  * URL commit through `usePathname` / `useSearchParams`.
  */
 export const NavigationProgress: React.FC<NavigationProgressProps> = ({
-  indicator,
   color = '#29d',
   height = 3,
   zIndex = 1600,
@@ -92,6 +87,9 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
   // Omitted props fall back to the documented defaults so that removing a
   // prop at runtime restores the default instead of keeping the stale value.
   const fullOptions = { ...defaultProgressOptions, ...definedEntries(progressOptions) };
+  if (!trackRouterReportedNavigations && fullOptions.inFlightTimeoutMs === Number.POSITIVE_INFINITY) {
+    fullOptions.inFlightTimeoutMs = defaultProgressOptions.inFlightTimeoutMs;
+  }
   if (globalThis.window !== undefined) {
     patchAppRouter(NextNavigation);
     watchNavigationSettlement();
@@ -117,33 +115,26 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
 
   useEffect(() => {
     if (!trackLinkClicks) return;
-    document.addEventListener('click', captureInteraction, true);
     document.addEventListener('click', handleDocumentClick);
     return () => {
-      document.removeEventListener('click', captureInteraction, true);
       document.removeEventListener('click', handleDocumentClick);
     };
   }, [trackLinkClicks]);
 
   useEffect(() => {
     if (!trackFormSubmits) return;
-    document.addEventListener('submit', captureInteraction, true);
     document.addEventListener('submit', handleDocumentSubmit);
     return () => {
-      document.removeEventListener('submit', captureInteraction, true);
       document.removeEventListener('submit', handleDocumentSubmit);
     };
   }, [trackFormSubmits]);
 
-  const bar = (
-    <ProgressBarView ariaLabel={ariaLabel} color={color} height={height} speed={fullOptions.speed} zIndex={zIndex} />
-  );
   return (
     <>
       <Suspense fallback={undefined}>
         <NavigationCommitWatcher />
       </Suspense>
-      {indicator === undefined ? bar : <CustomIndicator indicator={indicator} fallback={bar} />}
+      <ProgressBarView ariaLabel={ariaLabel} color={color} height={height} speed={fullOptions.speed} zIndex={zIndex} />
     </>
   );
 };
@@ -176,35 +167,6 @@ const NavigationCommitWatcher: React.FC = () => {
   // was returned from render" invariant was removed in React 18).
   return;
 };
-
-const CustomIndicator: React.FC<{ indicator: React.ReactElement; fallback: React.ReactElement }> = ({
-  indicator,
-  fallback,
-}) => {
-  const period = useSyncExternalStore(subscribeProgress, getActiveProgressPeriod, serverProgressPeriod);
-  return period ? (
-    <IndicatorBoundary key={period} fallback={fallback}>
-      <Suspense fallback={fallback}>{indicator}</Suspense>
-    </IndicatorBoundary>
-  ) : undefined;
-};
-
-class IndicatorBoundary extends Component<
-  { children: React.ReactElement; fallback: React.ReactElement },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  override render(): React.ReactElement {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
-const serverProgressPeriod = (): number => 0;
 
 interface ProgressBarViewProps {
   ariaLabel: string;

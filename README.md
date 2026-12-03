@@ -16,7 +16,7 @@ vinext-progress takes the opposite approach:
 
 - **Finish** — observes the URL commit through `usePathname()` / `useSearchParams()`, which vinext (and Next.js) guarantee to update exactly once per committed navigation. Covers `<Link>`, `router.push`/`replace`, `redirect()`, server actions, and back/forward. No patching.
 - **Start** — a document-level click listener that mirrors the router's own link-acceptance rules (same-origin, not `target=_blank`, not `download`, not modified clicks, not hash-only), a submit listener for GET form navigations (`next/form`), plus a wrapper around vinext's public `appRouterInstance` so programmatic `router.push`/`router.replace` also show the bar. On vinext, any navigation the router itself reports as in-flight also starts the bar — covering back/forward traversals that refetch, server-action redirects, `router.refresh()`, and same-URL navigations (which vinext really does refetch). Disable with `trackRouterReportedNavigations={false}`.
-- **Navigation settlement** — the bar finishes when vinext commits or cancels a navigation, including a redirect back to the current URL. A stall timeout clears starts that never become a navigation. By default a confirmed navigation has a separate 30-second timeout. Setting `inFlightTimeoutMs={Infinity}` keeps the bar visible while the router reports a pending navigation, even if a fetch hangs indefinitely.
+- **Navigation settlement** — the bar finishes when vinext commits or cancels a navigation, including a redirect back to the current URL. A stall timeout clears starts that never become a navigation. By default a confirmed navigation has a separate 30-second timeout. With router-reported tracking enabled (the default), setting `inFlightTimeoutMs={Infinity}` keeps the bar visible while the router reports a pending navigation, even if a fetch hangs indefinitely. With `trackRouterReportedNavigations={false}`, the same setting uses the default finite in-flight timeout.
 
 Additional properties:
 
@@ -45,30 +45,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-Pass `indicator={<progress aria-label="Loading page" />}` to replace the built-in bar while progress is active, including work started with `useNavigationProgress().start()`. The built-in bar is shown if the element suspends or fails to render. The element unmounts when progress finishes or resets. Set the accessible name, positioning and appearance on your element. The `ariaLabel`, `color`, `height`, `zIndex` and transition styling described below apply to the built-in bar.
-
-For a spoken loading announcement while focus stays on the link, mount a `role="status"` container around `NavigationProgress` in the layout. Include visually hidden loading text in the custom indicator alongside the progress element. Its text enters the existing polite live region when progress starts. If the visual spinner loads code or data, wrap that spinner in its own Suspense and error boundaries, with the loading text as their sibling. This keeps the announcement mounted while the spinner falls back.
-
-An async Server Component passed as an indicator makes its data part of the layout response and can delay hydration. For a data-dependent label, pass a Client Component such as `indicator={<LoadingLabel />}` and start the request in its mount effect. Give the progress element an accessible label on its first render so feedback is available while the request is pending.
-
 ### Props
 
-| Prop                             | Default             | Description                                                                                                       |
-| -------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `color`                          | `#29d`              | Bar color (any CSS color, including `var(...)`)                                                                   |
-| `height`                         | `3`                 | Bar height in px                                                                                                  |
-| `zIndex`                         | `1600`              | Stacking order                                                                                                    |
-| `ariaLabel`                      | `'Page navigation'` | Accessible name                                                                                                   |
-| `trackLinkClicks`                | `true`              | Start at click time on same-origin link clicks¹                                                                   |
-| `trackFormSubmits`               | `true`              | Start at submit time on same-origin GET form submissions (`next/form`)¹                                           |
-| `trackRouterCalls`               | `true`              | Start at call time on `router.push`/`replace` (vinext only; no-op on plain Next)¹                                 |
-| `trackRouterReportedNavigations` | `true`              | Start whenever vinext reports an in-flight navigation (back/forward, server-action redirects, `router.refresh()`) |
-| `minimum`                        | `0.08`              | Initial progress value                                                                                            |
-| `maximum`                        | `0.994`             | Trickle upper bound                                                                                               |
-| `trickleSpeed`                   | `200`               | ms between trickle increments                                                                                     |
-| `speed`                          | `200`               | CSS transition duration (ms)                                                                                      |
-| `stallTimeoutMs`                 | `10000`             | Auto-finish timeout for starts with no observed navigation (ms)                                                   |
-| `inFlightTimeoutMs`              | `30000`             | Auto-finish timeout for an observed navigation (ms). Set to `Infinity` to wait for commit or cancellation.        |
+| Prop                             | Default             | Description                                                                                                          |
+| -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `color`                          | `#29d`              | Bar color (any CSS color, including `var(...)`)                                                                      |
+| `height`                         | `3`                 | Bar height in px                                                                                                     |
+| `zIndex`                         | `1600`              | Stacking order                                                                                                       |
+| `ariaLabel`                      | `'Page navigation'` | Accessible name                                                                                                      |
+| `trackLinkClicks`                | `true`              | Start at click time on same-origin link clicks¹                                                                      |
+| `trackFormSubmits`               | `true`              | Start at submit time on same-origin GET form submissions (`next/form`)¹                                              |
+| `trackRouterCalls`               | `true`              | Start at call time on `router.push`/`replace` (vinext only; no-op on plain Next)¹                                    |
+| `trackRouterReportedNavigations` | `true`              | Start whenever vinext reports an in-flight navigation (back/forward, server-action redirects, `router.refresh()`)    |
+| `minimum`                        | `0.08`              | Initial progress value                                                                                               |
+| `maximum`                        | `0.994`             | Trickle upper bound                                                                                                  |
+| `trickleSpeed`                   | `200`               | ms between trickle increments                                                                                        |
+| `speed`                          | `200`               | CSS transition duration (ms)                                                                                         |
+| `stallTimeoutMs`                 | `10000`             | Auto-finish timeout for starts with no observed navigation (ms)                                                      |
+| `inFlightTimeoutMs`              | `30000`             | Auto-finish timeout for an observed navigation (ms). With router-reported tracking, `Infinity` waits for settlement. |
 
 ¹ These three props only remove the _early_, interaction-time start signal. On vinext the resulting navigation is still reported by the router and starts the bar unless `trackRouterReportedNavigations` is also `false`; set all four to `false` for fully manual control.
 
