@@ -2,6 +2,7 @@ import {
   claimNavigationProgress,
   finishNavigationProgress,
   finishRouterOperation,
+  getProgressStartCount,
   markNavigationInFlight,
   startProgress,
 } from './progressStore.js';
@@ -25,7 +26,7 @@ export function handleDocumentClick(event: MouseEvent): void {
   if (anchor.target && anchor.target !== '_self') return;
   const rawHref = anchor.getAttribute('href');
   if (!rawHref || rawHref.startsWith('#')) return;
-  maybeStartForHref(anchor.href);
+  maybeStartForInteraction(event, anchor.href);
 }
 
 /**
@@ -68,7 +69,7 @@ export function handleDocumentSubmit(event: SubmitEvent): void {
     // File entries contribute their file name, mirroring vinext's behavior.
     url.searchParams.append(key, typeof value === 'string' ? value : (value as unknown as File).name);
   }
-  maybeStartForHref(url.href);
+  maybeStartForInteraction(event, url.href);
 }
 
 /**
@@ -295,6 +296,19 @@ function promoteNavigationProgress(): void {
   if (operation?.discarded) return;
   if (routerReportedTrackingEnabled) startProgress();
   markNavigationInFlight(operation?.token);
+}
+
+function maybeStartForInteraction(event: Event, href: string): void {
+  if (!waitForRouterOperation) {
+    maybeStartForHref(href);
+    return;
+  }
+  const startCount = getProgressStartCount();
+  // Browsers can run microtasks between event listeners. A later task sees
+  // cancellations from listeners on window as well as those on document.
+  setTimeout(() => {
+    if (!event.defaultPrevented && getProgressStartCount() === startCount) maybeStartForHref(href);
+  }, 0);
 }
 
 function maybeStartForHref(href: string): void {
