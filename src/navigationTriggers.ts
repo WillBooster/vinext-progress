@@ -240,7 +240,8 @@ interface ClientNavigationStateLike {
  * duplicated module copies, and created eagerly when its `next/navigation`
  * shim evaluates — which this library's own import guarantees happens before
  * this runs). A same-URL history write can discard a fetch without clearing
- * `pendingPathname`; the operation promise covers that cancellation for unbounded waits.
+ * `pendingPathname`. A discarded operation can still await a shared prefetch,
+ * so unbounded waits observe the discard hook as well as the operation promise.
  * If vinext ever removes this internal, the accessor is simply never installed
  * and the interaction listeners + commit watcher + stall timeout still apply.
  */
