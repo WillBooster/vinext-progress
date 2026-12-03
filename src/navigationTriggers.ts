@@ -1,4 +1,9 @@
-import { finishNavigationProgress, markNavigationInFlight, startProgress } from './progressStore.js';
+import {
+  finishNavigationProgress,
+  finishRouterOperation,
+  markNavigationInFlight,
+  startProgress,
+} from './progressStore.js';
 
 /**
  * Start the bar when a same-origin, different-URL link is clicked.
@@ -124,7 +129,7 @@ const routerMethods = ['push', 'replace'] as const;
  * property. An accessor never has `writable: true`, so it is conservatively treated as
  * non-replaceable.
  */
-function isMethodReplaceable(router: AppRouterLike, method: (typeof routerMethods)[number]): boolean {
+function isMethodReplaceable(router: object, method: string): boolean {
   for (let object: object | null = router; object !== null; object = Object.getPrototypeOf(object)) {
     const descriptor = Object.getOwnPropertyDescriptor(object, method);
     if (!descriptor) continue;
@@ -156,6 +161,47 @@ function patchRouterObject(router: AppRouterLike | undefined): void {
   }
 }
 
+type RouterNavigate = (...args: unknown[]) => unknown;
+
+const observedNavigate = new WeakSet<RouterNavigate>();
+let waitForRouterOperation = false;
+let activeOperation: symbol | undefined;
+
+export function configureRouterOperationTracking(enabled: boolean): void {
+  waitForRouterOperation = enabled;
+  if (!enabled) return;
+  const runtime = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.navigationRuntime')] as
+    | { functions?: { navigate?: RouterNavigate } }
+    | undefined;
+  const functions = runtime?.functions;
+  const original = functions?.navigate;
+  if (!functions || typeof original !== 'function' || observedNavigate.has(original)) return;
+  if (!isMethodReplaceable(functions, 'navigate')) return;
+  const wrapper = observeRouterNavigate(original);
+  functions.navigate = wrapper;
+  observedNavigate.add(wrapper);
+}
+
+function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
+  return function (this: unknown, ...args) {
+    if (!waitForRouterOperation) return original.apply(this, args);
+    const operation = Symbol();
+    activeOperation = operation;
+    const settle = (): void => {
+      if (activeOperation === operation) activeOperation = undefined;
+      finishRouterOperation(operation);
+    };
+    let result: unknown;
+    try {
+      result = original.apply(this, args);
+    } finally {
+      if (result instanceof Promise) void result.then(settle, settle);
+      else settle();
+    }
+    return result;
+  };
+}
+
 interface ClientNavigationStateLike {
   pendingPathname?: string | null;
 }
@@ -172,8 +218,8 @@ interface ClientNavigationStateLike {
  * vinext stores its navigation state on a window-global object (shared across
  * duplicated module copies, and created eagerly when its `next/navigation`
  * shim evaluates — which this library's own import guarantees happens before
- * this runs) and resets `pendingPathname` to null when a navigation commits or
- * aborts, so an accessor on that property observes every start and settlement.
+ * this runs). A same-URL history write can discard a fetch without clearing
+ * `pendingPathname`; the operation promise covers that cancellation for unbounded waits.
  * If vinext ever removes this internal, the accessor is simply never installed
  * and the interaction listeners + commit watcher + stall timeout still apply.
  */
@@ -181,7 +227,7 @@ export function watchNavigationSettlement(): void {
   const state = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.clientNavigationState')] as
     | ClientNavigationStateLike
     | undefined;
-  if (!state || !('pendingPathname' in state)) return;
+  if (!state) return;
   const descriptor = Object.getOwnPropertyDescriptor(state, 'pendingPathname');
   // `writable` also excludes an accessor (already installed); `configurable` keeps a future vinext that
   // seals this property from turning `defineProperty` into a TypeError that would crash the host app,
@@ -215,12 +261,17 @@ export function watchNavigationSettlement(): void {
         // this signal is handled can acquire the in-flight budget.
         queueMicrotask(() => {
           if (pendingPathname === null) return;
-          if (routerReportedTrackingEnabled) startProgress();
-          markNavigationInFlight();
+          promoteNavigationProgress();
         });
       }
     },
   });
+}
+
+function promoteNavigationProgress(): void {
+  if (routerReportedTrackingEnabled) startProgress();
+  const operation = waitForRouterOperation ? activeOperation : undefined;
+  markNavigationInFlight(operation);
 }
 
 function maybeStartForHref(href: string): void {

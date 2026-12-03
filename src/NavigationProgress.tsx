@@ -5,6 +5,7 @@ import * as NextNavigation from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 
 import {
+  configureRouterOperationTracking,
   handleDocumentClick,
   handleDocumentSubmit,
   patchAppRouter,
@@ -98,6 +99,7 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
     // would otherwise start the bar with default options or a stale tracking
     // flag. These writes are idempotent and derived only from props, so a
     // render that React replays (StrictMode) leaves the same values behind.
+    configureRouterOperationTracking(fullOptions.inFlightTimeoutMs === Number.POSITIVE_INFINITY);
     configureProgress(fullOptions);
     setRouterTracking(trackRouterCalls);
     setRouterReportedTracking(trackRouterReportedNavigations);
@@ -108,6 +110,7 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
   // above ran with props that never commit; the next commit always lands here
   // and restores the committed configuration.
   useIsomorphicLayoutEffect(() => {
+    configureRouterOperationTracking(fullOptions.inFlightTimeoutMs === Number.POSITIVE_INFINITY);
     configureProgress(fullOptions);
     setRouterTracking(trackRouterCalls);
     setRouterReportedTracking(trackRouterReportedNavigations);

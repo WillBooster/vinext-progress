@@ -43,6 +43,7 @@ let trickleTimer: ReturnType<typeof setInterval> | undefined;
 let stallTimer: ReturnType<typeof setTimeout> | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let inFlightNavigation = false;
+let observedOperation: symbol | undefined;
 let navigationOwned = false;
 let startCount = 0;
 
@@ -74,6 +75,7 @@ export function startProgress(armSafetyTimeout = true): void {
       // Ownership left the navigation, so the next automatic start must begin
       // on the short stall budget instead of inheriting the in-flight one;
       // markNavigationInFlight re-upgrades it once its navigation is observed.
+      observedOperation = undefined;
       inFlightNavigation = false;
       disarmStallTimer();
     }
@@ -116,11 +118,16 @@ export function finishProgress(): void {
   }, options.speed * 2);
 }
 
-export function markNavigationInFlight(): void {
+export function markNavigationInFlight(operation?: symbol): void {
   if (snapshot.phase !== 'active') return;
+  observedOperation = operation;
   inFlightNavigation = true;
   navigationOwned = true;
   restartStallTimer();
+}
+
+export function finishRouterOperation(operation: symbol): void {
+  if (observedOperation === operation) finishNavigationProgress();
 }
 
 /** Immediately remove the bar without the completion animation. */
@@ -163,7 +170,11 @@ export function getProgressStartCount(): number {
 function restartStallTimer(): void {
   disarmStallTimer();
   const timeout = inFlightNavigation ? options.inFlightTimeoutMs : options.stallTimeoutMs;
-  if (!inFlightNavigation || timeout !== Number.POSITIVE_INFINITY) stallTimer = setTimeout(finishProgress, timeout);
+  if (inFlightNavigation && timeout === Number.POSITIVE_INFINITY) {
+    if (!observedOperation) stallTimer = setTimeout(finishProgress, defaultProgressOptions.inFlightTimeoutMs);
+  } else {
+    stallTimer = setTimeout(finishProgress, timeout);
+  }
 }
 
 function disarmStallTimer(): void {
@@ -182,6 +193,7 @@ function clearTimers(): void {
   clearTimeout(stallTimer);
   clearTimeout(idleTimer);
   trickleTimer = stallTimer = idleTimer = undefined;
+  observedOperation = undefined;
   inFlightNavigation = false;
   navigationOwned = false;
 }
