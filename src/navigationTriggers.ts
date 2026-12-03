@@ -13,6 +13,7 @@ import {
  * hash-only / same-URL clicks never trigger the bar.
  */
 export function handleDocumentClick(event: MouseEvent): void {
+  if (waitForRouterOperation && event.defaultPrevented) return;
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const target = event.target instanceof Element ? event.target : undefined;
   const anchor = target?.closest('a');
@@ -41,6 +42,7 @@ export function handleDocumentClick(event: MouseEvent): void {
  * still hit the same-URL skip.
  */
 export function handleDocumentSubmit(event: SubmitEvent): void {
+  if (waitForRouterOperation && event.defaultPrevented) return;
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
   const submitter = event.submitter;
