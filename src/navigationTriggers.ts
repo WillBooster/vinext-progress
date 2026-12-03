@@ -211,15 +211,8 @@ export function watchNavigationSettlement(): void {
           if (pendingPathname === null) finishNavigationProgress();
         });
       } else if (value !== null) {
-        // A real navigation is in flight: start the bar (idempotent when an
-        // interaction listener already did) and switch from the short stall
-        // budget to the longer in-flight budget — settlement or the commit
-        // watcher finishes the bar, so merely slow navigations are not cut
-        // off, but a hung fetch (which never settles) still cannot stick
-        // forever. Deferred and re-checked like the settlement above. The
-        // in-flight budget switch stays active even when the consumer opted
-        // out of router-reported starts, so a manually or listener-started
-        // bar still gets the longer budget.
+        // With router-reported starts disabled, only a bar already active when
+        // this signal is handled can acquire the in-flight budget.
         queueMicrotask(() => {
           if (pendingPathname === null) return;
           if (routerReportedTrackingEnabled) startProgress();
