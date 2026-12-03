@@ -21,7 +21,11 @@ export interface ProgressOptions {
    * (e.g. a click whose navigation was canceled by user code).
    */
   stallTimeoutMs: number;
-  /** Milliseconds to allow a confirmed navigation. Infinity waits for settlement when router-reported tracking is enabled. */
+  /**
+   * Milliseconds to allow a confirmed navigation. Infinity waits for settlement
+   * when router-reported tracking can observe vinext's operation, discards and
+   * history restores. Otherwise confirmed navigations use the 30-second default.
+   */
   inFlightTimeoutMs: number;
 }
 
