@@ -163,33 +163,50 @@ function patchRouterObject(router: AppRouterLike | undefined): void {
 
 type RouterNavigate = (...args: unknown[]) => unknown;
 
-const observedNavigate = new WeakSet<RouterNavigate>();
+const observedRouterMethods = new WeakSet<RouterNavigate>();
 let waitForRouterOperation = false;
-let activeOperation: symbol | undefined;
+let activeOperation: { token: symbol; discarded: boolean } | undefined;
 
 export function configureRouterOperationTracking(enabled: boolean): void {
-  waitForRouterOperation = enabled;
+  waitForRouterOperation = false;
   if (!enabled) return;
   const runtime = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.navigationRuntime')] as
-    | { functions?: { navigate?: RouterNavigate } }
+    | { functions?: { navigate?: RouterNavigate; discardPendingNavigation?: RouterNavigate } }
     | undefined;
   const functions = runtime?.functions;
-  const original = functions?.navigate;
-  if (!functions || typeof original !== 'function' || observedNavigate.has(original)) return;
-  if (!isMethodReplaceable(functions, 'navigate')) return;
-  const wrapper = observeRouterNavigate(original);
-  functions.navigate = wrapper;
-  observedNavigate.add(wrapper);
+  if (!functions) return;
+  for (const name of ['navigate', 'discardPendingNavigation'] as const) {
+    const original = functions[name];
+    if (typeof original !== 'function') return;
+    if (observedRouterMethods.has(original)) continue;
+    if (!isMethodReplaceable(functions, name)) return;
+    const wrapper = name === 'navigate' ? observeRouterNavigate(original) : observeRouterDiscard(original);
+    functions[name] = wrapper;
+    observedRouterMethods.add(wrapper);
+  }
+  waitForRouterOperation = true;
+}
+
+function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
+  return function (this: unknown, ...args) {
+    const operation = activeOperation;
+    const result = original.apply(this, args);
+    if (operation) {
+      operation.discarded = true;
+      finishRouterOperation(operation.token);
+    }
+    return result;
+  };
 }
 
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     if (!waitForRouterOperation) return original.apply(this, args);
-    const operation = Symbol();
+    const operation = { token: Symbol(), discarded: false };
     activeOperation = operation;
     const settle = (): void => {
       if (activeOperation === operation) activeOperation = undefined;
-      finishRouterOperation(operation);
+      finishRouterOperation(operation.token);
     };
     let result: unknown;
     try {
@@ -269,9 +286,10 @@ export function watchNavigationSettlement(): void {
 }
 
 function promoteNavigationProgress(): void {
-  if (routerReportedTrackingEnabled) startProgress();
   const operation = waitForRouterOperation ? activeOperation : undefined;
-  markNavigationInFlight(operation);
+  if (operation?.discarded) return;
+  if (routerReportedTrackingEnabled) startProgress();
+  markNavigationInFlight(operation?.token);
 }
 
 function maybeStartForHref(href: string): void {
