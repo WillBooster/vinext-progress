@@ -51,10 +51,10 @@
     "@types/bun": "1.4.5",
     "@types/react": "19.2.13",
     "@willbooster/oxlint-config": "1.4.9",
-    "@willbooster/wb": "24.3.3",
-    "lefthook": "2.2.3",
+    "@willbooster/wb": "24.3.4",
+    "lefthook": "2.2.4",
     "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxlint-tsgolint": "7.0.2009",
     "react": "19.2.9",
     "semantic-release": "25.0.5",
     "typescript": "7.0.2"

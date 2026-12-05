@@ -33,10 +33,10 @@
     "@vitejs/plugin-react": "6.1.2",
     "@vitejs/plugin-rsc": "0.5.37",
     "@willbooster/oxlint-config": "1.4.9",
-    "@willbooster/wb": "24.3.3",
+    "@willbooster/wb": "24.3.4",
     "oxc-transform-react": "0.154.0",
     "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "vite": "8.1.7"
   }
