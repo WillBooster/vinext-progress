@@ -14,7 +14,7 @@
         "@types/bun": "1.4.5",
         "@types/react": "19.2.13",
         "@willbooster/oxlint-config": "1.4.9",
-        "@willbooster/wb": "24.3.6",
+        "@willbooster/wb": "24.4.1",
         "lefthook": "2.2.4",
         "oxlint": "1.96.0",
         "oxlint-tsgolint": "7.0.2009",
@@ -45,7 +45,7 @@
         "@vitejs/plugin-react": "6.1.2",
         "@vitejs/plugin-rsc": "0.5.37",
         "@willbooster/oxlint-config": "1.4.9",
-        "@willbooster/wb": "24.3.6",
+        "@willbooster/wb": "24.4.1",
         "oxc-transform-react": "0.154.0",
         "oxlint": "1.96.0",
         "oxlint-tsgolint": "7.0.2009",
@@ -470,7 +470,7 @@
 
     "@willbooster/shared-lib": ["@willbooster/shared-lib@10.18.0", "", {}, "sha512-R3wgsiueBaFvWU/uj8JXCvq3nkRQPfsb7j2ShZlkgAHYodiOBQt13kXuj/kDiEI9YJTdn9b0UvchuV3JBootOw=="],
 
-    "@willbooster/wb": ["@willbooster/wb@24.3.6", "", { "dependencies": { "@textlint-rule/textlint-rule-no-invalid-control-character": "3.0.0", "@textlint/kernel": "16.1.3", "@textlint/module-interop": "16.1.3", "@textlint/textlint-plugin-markdown": "16.1.3", "chalk": "6.0.1", "code-gauge": "13.1.0", "dotenv": "18.0.10", "dotenv-expand": "13.0.0", "fast-glob": "3.3.3", "fastest-levenshtein": "1.0.16", "globby": "16.2.4", "jsonc-parser": "3.3.1", "semver": "7.8.6", "smol-toml": "1.9.1", "textlint-filter-rule-node-types": "1.1.0", "textlint-rule-ja-space-between-half-and-full-width": "3.1.0", "textlint-rule-no-zero-width-spaces": "1.0.2", "yaml": "2.9.1", "yargs": "18.2.0", "zod": "4.6.7" }, "bin": { "wb": "bin/index.js" } }, "sha512-PQiLKiDieWCyJ/z+33RYpdbfBrsyM9/3UAbc7chIfBIj/FeIIxVFHsndo1XYyog/xk71d3zc43sx+wQShEhH/A=="],
+    "@willbooster/wb": ["@willbooster/wb@24.4.1", "", { "dependencies": { "@textlint-rule/textlint-rule-no-invalid-control-character": "3.0.0", "@textlint/kernel": "16.1.3", "@textlint/module-interop": "16.1.3", "@textlint/textlint-plugin-markdown": "16.1.3", "chalk": "6.0.1", "code-gauge": "13.1.0", "dotenv": "18.0.10", "dotenv-expand": "13.0.0", "fast-glob": "3.3.3", "fastest-levenshtein": "1.0.16", "globby": "16.2.4", "jsonc-parser": "3.3.1", "semver": "7.8.6", "smol-toml": "1.9.1", "textlint-filter-rule-node-types": "1.1.0", "textlint-rule-ja-space-between-half-and-full-width": "3.1.0", "textlint-rule-no-zero-width-spaces": "1.0.2", "yaml": "2.9.1", "yargs": "18.2.0", "zod": "4.6.7" }, "bin": { "wb": "bin/index.js" } }, "sha512-9Dvfw+82MmvtTLv4+/JIHQtvNx6ht5Yl93XplkzEywRJ2liUjuaND1fDrgYAaGXcC9ZgZWSp4zbfZ1TyaAD6TA=="],
 
     "@xtuc/ieee754": ["@xtuc/ieee754@1.2.0", "", {}, "sha512-DX8nKgqcGwsc0eJSqYt5lwP4DH5FlHnmuWWBRy7X0NcaGR0ZtuyeESgMwTYVEtxmsNGY+qit4QYT/MIYTOTPeA=="],
 
