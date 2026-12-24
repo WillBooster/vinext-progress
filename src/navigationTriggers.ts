@@ -267,7 +267,8 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
     // vinext passes the navigation kind third. The superseded operation reports no pending path after
     // this call. A refresh fetches the page being shown and reports a path again only to follow a
     // redirect, which is a navigation to another page.
-    isNextReportOfRefreshedPage = args[2] === 'refresh';
+    const isRefresh = args[2] === 'refresh';
+    isNextReportOfRefreshedPage = isRefresh;
     if (!waitForRouterOperation) return original.apply(this, args);
     const operation = { token: Symbol(), discarded: false, hasCommittedPath: false, canBeRestoredOver: false };
     // vinext publishes a synchronous snapshot restore after mounting the restored
@@ -276,7 +277,7 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
       operation.canBeRestoredOver = true;
     });
     activeOperation = operation;
-    claimNavigationProgress(operation.token);
+    if (refreshTrackingEnabled || !isRefresh) claimNavigationProgress(operation.token);
     const settle = (): void => {
       if (activeOperation === operation) activeOperation = undefined;
       finishRouterOperation(operation.token);
