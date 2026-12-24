@@ -257,13 +257,17 @@ function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
   };
 }
 
+function discardOperation(operation: RouterOperation): void {
+  operation.discarded = true;
+  finishRouterOperation(operation.token);
+}
+
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     // vinext passes the navigation kind third. The superseded operation reports no pending path after
     // this call. A refresh fetches the page being shown and reports a path again only to follow a
     // redirect, which is a navigation to another page.
-    const isRefresh = args[2] === 'refresh';
-    isNextReportOfRefreshedPage = isRefresh;
+    isNextReportOfRefreshedPage = args[2] === 'refresh';
     if (!waitForRouterOperation) return original.apply(this, args);
     const operation = { token: Symbol(), discarded: false, hasCommittedPath: false, canBeRestoredOver: false };
     // vinext publishes a synchronous snapshot restore after mounting the restored
@@ -271,16 +275,11 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
     queueMicrotask(() => {
       operation.canBeRestoredOver = true;
     });
-    const isIgnored = isRefresh && !refreshTrackingEnabled;
-    if (!isIgnored) claimNavigationProgress(operation.token);
-    // The replaced operation's promise can outlast the refresh, e.g. while it awaits a shared prefetch or
-    // the rest of a streamed page. Until the refresh is done, that page can still be the one on screen.
-    const replacedOperation = isIgnored ? activeOperation : undefined;
     activeOperation = operation;
+    claimNavigationProgress(operation.token);
     const settle = (): void => {
       if (activeOperation === operation) activeOperation = undefined;
       finishRouterOperation(operation.token);
-      if (replacedOperation) finishRouterOperation(replacedOperation.token);
     };
     let result: unknown;
     try {
@@ -291,11 +290,6 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
     }
     return result;
   };
-}
-
-function discardOperation(operation: RouterOperation): void {
-  operation.discarded = true;
-  finishRouterOperation(operation.token);
 }
 
 interface ClientNavigationStateLike {
