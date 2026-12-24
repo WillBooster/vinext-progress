@@ -368,7 +368,8 @@ function markOperationCommitted(): void {
 function promoteNavigationProgress(): void {
   const operation = waitForRouterOperation ? activeOperation : undefined;
   if (operation?.discarded) return;
-  if (routerReportedTrackingEnabled && (refreshTrackingEnabled || !isLatestOperationRefresh)) startProgress();
+  if (isLatestOperationRefresh && !refreshTrackingEnabled) return;
+  if (routerReportedTrackingEnabled) startProgress();
   markNavigationInFlight(operation?.token);
 }
 
