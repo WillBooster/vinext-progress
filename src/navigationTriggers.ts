@@ -252,9 +252,13 @@ function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     const operation = activeOperation;
     const result = original.apply(this, args);
-    if (operation && !operation.hasCommittedPath) discardOperation(operation);
+    cancelOperation(operation);
     return result;
   };
+}
+
+function cancelOperation(operation: RouterOperation | undefined): void {
+  if (operation && !operation.hasCommittedPath) discardOperation(operation);
 }
 
 function discardOperation(operation: RouterOperation): void {
@@ -276,8 +280,11 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
     queueMicrotask(() => {
       operation.canBeRestoredOver = true;
     });
+    // The bar goes with the operation that is superseded, whose promise may stay unsettled while it
+    // awaits a shared prefetch.
+    if (isRefresh && !refreshTrackingEnabled) cancelOperation(activeOperation);
+    else claimNavigationProgress(operation.token);
     activeOperation = operation;
-    if (refreshTrackingEnabled || !isRefresh) claimNavigationProgress(operation.token);
     const settle = (): void => {
       if (activeOperation === operation) activeOperation = undefined;
       finishRouterOperation(operation.token);
