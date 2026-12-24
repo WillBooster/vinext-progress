@@ -175,7 +175,8 @@ type RouterNavigate = (...args: unknown[]) => unknown;
 
 const observedRouterMethods = new WeakSet<RouterNavigate>();
 let waitForRouterOperation = false;
-let isLatestOperationRefresh = false;
+/** Set while the latest router operation is a refresh; it gets the path that the refresh reports first. */
+let latestRefresh: { pathname?: string } | undefined;
 interface RouterOperation {
   token: symbol;
   discarded: boolean;
@@ -265,8 +266,8 @@ function discardOperation(operation: RouterOperation): void {
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     // vinext passes the navigation kind third. The superseded operation reports no pending path after
-    // this call, so the latest kind is that of whichever operation reports one.
-    isLatestOperationRefresh = args[2] === 'refresh';
+    // this call, so a path reported from here on belongs to this operation.
+    latestRefresh = args[2] === 'refresh' ? {} : undefined;
     if (!waitForRouterOperation) return original.apply(this, args);
     const operation = { token: Symbol(), discarded: false, hasCommittedPath: false, canBeRestoredOver: false };
     // vinext publishes a synchronous snapshot restore after mounting the restored
@@ -350,8 +351,10 @@ export function watchNavigationSettlement(): void {
       } else if (value !== null) {
         // With router-reported starts disabled, only a bar already active when
         // this signal is handled can acquire the in-flight budget.
+        // Decided now, as a later operation can begin before the microtask runs.
+        const isIgnored = isIgnoredRefresh(value);
         queueMicrotask(() => {
-          if (pendingPathname === null) return;
+          if (pendingPathname === null || isIgnored) return;
           promoteNavigationProgress();
         });
       }
@@ -365,10 +368,16 @@ function markOperationCommitted(): void {
   if (activeOperation) activeOperation.hasCommittedPath = true;
 }
 
+/** A refresh that a redirect leads to another page reports that page's path, and is a navigation from then on. */
+function isIgnoredRefresh(reportedPathname: string): boolean {
+  if (refreshTrackingEnabled || !latestRefresh) return false;
+  latestRefresh.pathname ??= reportedPathname;
+  return reportedPathname === latestRefresh.pathname;
+}
+
 function promoteNavigationProgress(): void {
   const operation = waitForRouterOperation ? activeOperation : undefined;
   if (operation?.discarded) return;
-  if (isLatestOperationRefresh && !refreshTrackingEnabled) return;
   if (routerReportedTrackingEnabled) startProgress();
   markNavigationInFlight(operation?.token);
 }

@@ -67,7 +67,7 @@ export interface NavigationProgressProps extends Partial<ProgressOptions> {
   /**
    * Start the bar on `router.refresh()` (default: true). Set it to false when a page refreshes
    * itself, e.g. on a timer: the bar then stays away from refreshes, while every other navigation
-   * reported by vinext still starts it. No effect when `trackRouterReportedNavigations` is false,
+   * reported by vinext still starts it, as does a refresh redirected to another page. No effect when `trackRouterReportedNavigations` is false,
    * as refreshes do not start the bar then.
    */
   trackRouterRefreshes?: boolean;
