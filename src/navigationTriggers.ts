@@ -257,15 +257,6 @@ function observeRouterDiscard(original: RouterNavigate): RouterNavigate {
   };
 }
 
-function cancelOperation(operation: RouterOperation | undefined): void {
-  if (operation && !operation.hasCommittedPath) discardOperation(operation);
-}
-
-function discardOperation(operation: RouterOperation): void {
-  operation.discarded = true;
-  finishRouterOperation(operation.token);
-}
-
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
     // vinext passes the navigation kind third. The superseded operation reports no pending path after
@@ -298,6 +289,15 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
     }
     return result;
   };
+}
+
+function cancelOperation(operation: RouterOperation | undefined): void {
+  if (operation && !operation.hasCommittedPath) discardOperation(operation);
+}
+
+function discardOperation(operation: RouterOperation): void {
+  operation.discarded = true;
+  finishRouterOperation(operation.token);
 }
 
 interface ClientNavigationStateLike {
