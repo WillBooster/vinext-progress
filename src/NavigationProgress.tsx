@@ -9,6 +9,7 @@ import {
   handleDocumentClick,
   handleDocumentSubmit,
   patchAppRouter,
+  setRouterRefreshTracking,
   setRouterReportedTracking,
   setRouterTracking,
   watchNavigationSettlement,
@@ -63,6 +64,13 @@ export interface NavigationProgressProps extends Partial<ProgressOptions> {
    * Set every `track*` prop to false for fully manual control via `useNavigationProgress`.
    */
   trackRouterReportedNavigations?: boolean;
+  /**
+   * Start the bar on `router.refresh()` (default: true). Set it to false when a page refreshes
+   * itself, e.g. on a timer: the bar then stays away from refreshes, while every other navigation
+   * reported by vinext still starts it, as does a refresh redirected to another page. A refresh left out this way
+   * does not take over a manually started bar either.
+   */
+  trackRouterRefreshes?: boolean;
 }
 
 /**
@@ -80,6 +88,7 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
   trackFormSubmits = true,
   trackRouterCalls = true,
   trackRouterReportedNavigations = true,
+  trackRouterRefreshes = true,
   ...progressOptions
 }) => {
   // Idempotent retry (module evaluation may have run before vinext's browser
@@ -102,6 +111,7 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({
     configureProgress(fullOptions);
     setRouterTracking(trackRouterCalls);
     setRouterReportedTracking(trackRouterReportedNavigations);
+    setRouterRefreshTracking(trackRouterRefreshes);
   });
 
   useEffect(() => {

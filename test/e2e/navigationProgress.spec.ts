@@ -187,3 +187,63 @@ test('modified click (meta key): bar does not start', async ({ page }) => {
   await page.getByTestId('to-slow').click({ modifiers: ['ControlOrMeta'] });
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
+
+test('router.refresh: bar appears and completes', async ({ page }) => {
+  await page.getByTestId('to-slow').click();
+  await expect(page.getByRole('heading', { name: 'Slow page' })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await page.getByTestId('refresh').click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByTestId('refresh')).toBeEnabled();
+  // Shorter than what is left of the fixture's in-flight timeout, which would clear the bar as well.
+  await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 1500 });
+});
+
+test('trackRouterRefreshes={false}: only a refresh leaves the bar hidden', async ({ page }) => {
+  await page.addInitScript(() => {
+    (globalThis as { ignoresRefreshes?: boolean }).ignoresRefreshes = true;
+  });
+  await page.goto('/slow');
+  await expect(page.getByTestId('hydrated')).toBeAttached();
+  const bar = page.getByRole('progressbar');
+
+  await page.evaluate(() => {
+    const globals = globalThis as { hasShownBar?: boolean };
+    new MutationObserver(() => {
+      globals.hasShownBar ||= document.querySelector('[role="progressbar"]')?.checkVisibility() ?? false;
+    }).observe(document.body, { attributes: true, subtree: true });
+  });
+  const hasShownBar = (): Promise<boolean | undefined> =>
+    page.evaluate(() => (globalThis as { hasShownBar?: boolean }).hasShownBar);
+  await page.getByTestId('refresh').click();
+  await expect(page.getByTestId('refresh')).toBeDisabled();
+  await expect(page.getByTestId('refresh')).toBeEnabled();
+  expect(await hasShownBar()).toBeFalsy();
+
+  await page.getByTestId('form-same-path').click();
+  await expect(bar).toBeVisible();
+  expect(await hasShownBar()).toBe(true);
+  await expect(page).toHaveURL(/\/slow\?q=test$/);
+  await expect(bar).toHaveCount(0);
+
+  const startUnansweredRefresh = async (): Promise<void> => {
+    await page.route('**/slow*', () => {}, { times: 1 });
+    await page.getByTestId('refresh').click();
+    await expect(page.getByTestId('refresh')).toBeDisabled();
+    await expect(bar).toHaveCount(0);
+  };
+  // The destination is the current URL, so only the router's report can start the bar.
+  await startUnansweredRefresh();
+  await page.getByTestId('form-same-path').click();
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCount(0);
+
+  // The reload drops vinext's history snapshots, so going back has to fetch the page.
+  await page.reload();
+  await expect(page.getByTestId('hydrated')).toBeAttached();
+  await startUnansweredRefresh();
+  await page.goBack();
+  await expect(bar).toBeVisible();
+  await expect(page).toHaveURL(/\/slow$/);
+  await expect(bar).toHaveCount(0);
+});

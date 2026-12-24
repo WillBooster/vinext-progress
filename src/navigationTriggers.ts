@@ -96,6 +96,7 @@ interface AppRouterLike {
 const patchedRouters = new WeakSet<object>();
 let routerTrackingEnabled = true;
 let routerReportedTrackingEnabled = true;
+let refreshTrackingEnabled = true;
 
 export function setRouterTracking(enabled: boolean): void {
   routerTrackingEnabled = enabled;
@@ -103,6 +104,11 @@ export function setRouterTracking(enabled: boolean): void {
 
 export function setRouterReportedTracking(enabled: boolean): void {
   routerReportedTrackingEnabled = enabled;
+}
+
+export function setRouterRefreshTracking(enabled: boolean): void {
+  refreshTrackingEnabled = enabled;
+  if (!enabled) observeRouterFunctions();
 }
 
 /**
@@ -169,6 +175,7 @@ type RouterNavigate = (...args: unknown[]) => unknown;
 
 const observedRouterMethods = new WeakSet<RouterNavigate>();
 let waitForRouterOperation = false;
+let isNextReportOfRefreshedPage = false;
 interface RouterOperation {
   token: symbol;
   discarded: boolean;
@@ -180,23 +187,28 @@ let activeOperation: RouterOperation | undefined;
 
 export function configureRouterOperationTracking(enabled: boolean): void {
   waitForRouterOperation = false;
-  if (!enabled) return;
+  if (!enabled || !observeRouterFunctions()) return;
+  watchSnapshotRestores();
+  waitForRouterOperation = watchingRestores;
+}
+
+/** @returns whether both functions are observed */
+function observeRouterFunctions(): boolean {
   const runtime = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.navigationRuntime')] as
     | { functions?: { navigate?: RouterNavigate; discardPendingNavigation?: RouterNavigate } }
     | undefined;
   const functions = runtime?.functions;
-  if (!functions) return;
+  if (!functions) return false;
   for (const name of ['navigate', 'discardPendingNavigation'] as const) {
     const original = functions[name];
-    if (typeof original !== 'function') return;
+    if (typeof original !== 'function') return false;
     if (observedRouterMethods.has(original)) continue;
-    if (!isMethodReplaceable(functions, name)) return;
+    if (!isMethodReplaceable(functions, name)) return false;
     const wrapper = name === 'navigate' ? observeRouterNavigate(original) : observeRouterDiscard(original);
     functions[name] = wrapper;
     observedRouterMethods.add(wrapper);
   }
-  watchSnapshotRestores();
-  waitForRouterOperation = watchingRestores;
+  return true;
 }
 
 let watchingRestores = false;
@@ -252,6 +264,10 @@ function discardOperation(operation: RouterOperation): void {
 
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
+    // vinext passes the navigation kind third. The superseded operation reports no pending path after
+    // this call. A refresh fetches the page being shown and reports a path again only to follow a
+    // redirect, which is a navigation to another page.
+    isNextReportOfRefreshedPage = args[2] === 'refresh';
     if (!waitForRouterOperation) return original.apply(this, args);
     const operation = { token: Symbol(), discarded: false, hasCommittedPath: false, canBeRestoredOver: false };
     // vinext publishes a synchronous snapshot restore after mounting the restored
@@ -310,6 +326,7 @@ export function watchNavigationSettlement(): void {
   if (!descriptor || !descriptor.writable || !descriptor.configurable) return;
   // oxlint-disable-next-line unicorn/no-null -- vinext's internal state uses null for "no pending navigation"
   let pendingPathname = state.pendingPathname ?? null;
+  let isPendingRefreshIgnored = false;
   Object.defineProperty(state, 'pendingPathname', {
     configurable: true,
     enumerable: true,
@@ -335,8 +352,12 @@ export function watchNavigationSettlement(): void {
       } else if (value !== null) {
         // With router-reported starts disabled, only a bar already active when
         // this signal is handled can acquire the in-flight budget.
+        // Decided at each report, as a later operation can begin before the microtask runs. The
+        // microtask goes by the latest report, which replaces an earlier one still waiting for its own.
+        isPendingRefreshIgnored = isNextReportOfRefreshedPage && !refreshTrackingEnabled;
+        isNextReportOfRefreshedPage = false;
         queueMicrotask(() => {
-          if (pendingPathname === null) return;
+          if (pendingPathname === null || isPendingRefreshIgnored) return;
           promoteNavigationProgress();
         });
       }
