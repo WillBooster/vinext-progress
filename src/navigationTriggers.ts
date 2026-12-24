@@ -271,17 +271,16 @@ function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
     queueMicrotask(() => {
       operation.canBeRestoredOver = true;
     });
-    if (refreshTrackingEnabled || !isRefresh) {
-      claimNavigationProgress(operation.token);
-    } else if (activeOperation) {
-      // Its promise can outlast the refresh that replaces it, e.g. while it awaits a shared prefetch or
-      // the rest of a streamed page.
-      discardOperation(activeOperation);
-    }
+    const isIgnored = isRefresh && !refreshTrackingEnabled;
+    if (!isIgnored) claimNavigationProgress(operation.token);
+    // The replaced operation's promise can outlast the refresh, e.g. while it awaits a shared prefetch or
+    // the rest of a streamed page. Until the refresh is done, that page can still be the one on screen.
+    const replacedOperation = isIgnored ? activeOperation : undefined;
     activeOperation = operation;
     const settle = (): void => {
       if (activeOperation === operation) activeOperation = undefined;
       finishRouterOperation(operation.token);
+      if (replacedOperation) finishRouterOperation(replacedOperation.token);
     };
     let result: unknown;
     try {
