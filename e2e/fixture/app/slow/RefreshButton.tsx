@@ -1,10 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
 import { useTransition } from 'react';
 
-export function RefreshButton(): ReactNode {
+export const RefreshButton: React.FC = () => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   return (
@@ -21,4 +20,4 @@ export function RefreshButton(): ReactNode {
       router.refresh this page
     </button>
   );
-}
+};

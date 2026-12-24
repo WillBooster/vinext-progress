@@ -1,9 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { NavigationProgress } from 'vinext-progress';
 
-export function FixtureProgress(): ReactNode {
+export const FixtureProgress: React.FC = () => {
   return (
     // Short in-flight budget so the hung-navigation E2E test completes quickly.
     <NavigationProgress
@@ -11,4 +10,4 @@ export function FixtureProgress(): ReactNode {
       trackRouterRefreshes={!(globalThis as { ignoresRefreshes?: boolean }).ignoresRefreshes}
     />
   );
-}
+};

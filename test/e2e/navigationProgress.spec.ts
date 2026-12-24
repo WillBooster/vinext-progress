@@ -218,18 +218,28 @@ test('trackRouterRefreshes={false}: only a refresh leaves the bar hidden', async
   await expect(page.getByTestId('refresh')).toBeEnabled();
   expect(await hasShownBar()).toBeFalsy();
 
-  // A navigation that supersedes a refresh in flight.
-  await page.getByTestId('refresh').click();
   await page.getByTestId('form-same-path').click();
   await expect(bar).toBeVisible();
   expect(await hasShownBar()).toBe(true);
   await expect(page).toHaveURL(/\/slow\?q=test$/);
   await expect(bar).toHaveCount(0);
 
+  const startUnansweredRefresh = async (): Promise<void> => {
+    await page.route('**/slow*', () => {}, { times: 1 });
+    await page.getByTestId('refresh').click();
+    await expect(page.getByTestId('refresh')).toBeDisabled();
+    await expect(bar).toHaveCount(0);
+  };
+  // The destination is the current URL, so only the router's report can start the bar.
+  await startUnansweredRefresh();
+  await page.getByTestId('form-same-path').click();
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCount(0);
+
   // The reload drops vinext's history snapshots, so going back has to fetch the page.
   await page.reload();
   await expect(page.getByTestId('hydrated')).toBeAttached();
-  await page.getByTestId('refresh').click();
+  await startUnansweredRefresh();
   await page.goBack();
   await expect(bar).toBeVisible();
   await expect(page).toHaveURL(/\/slow$/);
