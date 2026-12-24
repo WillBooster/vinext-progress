@@ -194,7 +194,9 @@ test('router.refresh: bar appears and completes', async ({ page }) => {
   await expect(page.getByRole('progressbar')).toHaveCount(0);
   await page.getByTestId('refresh').click();
   await expect(page.getByRole('progressbar')).toBeVisible();
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByTestId('refresh')).toBeEnabled();
+  // Shorter than what is left of the fixture's in-flight timeout, which would clear the bar as well.
+  await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 1500 });
 });
 
 test('trackRouterRefreshes={false}: only a refresh leaves the bar hidden', async ({ page }) => {
