@@ -333,6 +333,7 @@ export function watchNavigationSettlement(): void {
   if (!descriptor || !descriptor.writable || !descriptor.configurable) return;
   // oxlint-disable-next-line unicorn/no-null -- vinext's internal state uses null for "no pending navigation"
   let pendingPathname = state.pendingPathname ?? null;
+  let isPendingRefreshIgnored = false;
   Object.defineProperty(state, 'pendingPathname', {
     configurable: true,
     enumerable: true,
@@ -358,11 +359,12 @@ export function watchNavigationSettlement(): void {
       } else if (value !== null) {
         // With router-reported starts disabled, only a bar already active when
         // this signal is handled can acquire the in-flight budget.
-        // Decided now, as a later operation can begin before the microtask runs.
-        const isIgnored = isNextReportOfRefreshedPage && !refreshTrackingEnabled;
+        // Decided at each report, as a later operation can begin before the microtask runs. The
+        // microtask goes by the latest report, which replaces an earlier one still waiting for its own.
+        isPendingRefreshIgnored = isNextReportOfRefreshedPage && !refreshTrackingEnabled;
         isNextReportOfRefreshedPage = false;
         queueMicrotask(() => {
-          if (pendingPathname === null || isIgnored) return;
+          if (pendingPathname === null || isPendingRefreshIgnored) return;
           promoteNavigationProgress();
         });
       }
