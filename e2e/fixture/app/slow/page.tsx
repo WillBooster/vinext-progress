@@ -1,6 +1,8 @@
 import Form from 'next/form';
 import type { ReactNode } from 'react';
 
+import { RefreshButton } from './RefreshButton';
+
 export const dynamic = 'force-dynamic';
 
 export default async function SlowPage(): Promise<ReactNode> {
@@ -16,6 +18,7 @@ export default async function SlowPage(): Promise<ReactNode> {
           Search on this page
         </button>
       </Form>
+      <RefreshButton />
     </>
   );
 }

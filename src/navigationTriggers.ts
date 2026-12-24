@@ -96,6 +96,7 @@ interface AppRouterLike {
 const patchedRouters = new WeakSet<object>();
 let routerTrackingEnabled = true;
 let routerReportedTrackingEnabled = true;
+let refreshTrackingEnabled = true;
 
 export function setRouterTracking(enabled: boolean): void {
   routerTrackingEnabled = enabled;
@@ -103,6 +104,11 @@ export function setRouterTracking(enabled: boolean): void {
 
 export function setRouterReportedTracking(enabled: boolean): void {
   routerReportedTrackingEnabled = enabled;
+}
+
+export function setRouterRefreshTracking(enabled: boolean): void {
+  refreshTrackingEnabled = enabled;
+  if (!enabled) observeRouterFunctions();
 }
 
 /**
@@ -169,6 +175,7 @@ type RouterNavigate = (...args: unknown[]) => unknown;
 
 const observedRouterMethods = new WeakSet<RouterNavigate>();
 let waitForRouterOperation = false;
+let isLatestOperationRefresh = false;
 interface RouterOperation {
   token: symbol;
   discarded: boolean;
@@ -180,23 +187,28 @@ let activeOperation: RouterOperation | undefined;
 
 export function configureRouterOperationTracking(enabled: boolean): void {
   waitForRouterOperation = false;
-  if (!enabled) return;
+  if (!enabled || !observeRouterFunctions()) return;
+  watchSnapshotRestores();
+  waitForRouterOperation = watchingRestores;
+}
+
+/** @returns whether both functions are observed */
+function observeRouterFunctions(): boolean {
   const runtime = (globalThis as Record<symbol, unknown>)[Symbol.for('vinext.navigationRuntime')] as
     | { functions?: { navigate?: RouterNavigate; discardPendingNavigation?: RouterNavigate } }
     | undefined;
   const functions = runtime?.functions;
-  if (!functions) return;
+  if (!functions) return false;
   for (const name of ['navigate', 'discardPendingNavigation'] as const) {
     const original = functions[name];
-    if (typeof original !== 'function') return;
+    if (typeof original !== 'function') return false;
     if (observedRouterMethods.has(original)) continue;
-    if (!isMethodReplaceable(functions, name)) return;
+    if (!isMethodReplaceable(functions, name)) return false;
     const wrapper = name === 'navigate' ? observeRouterNavigate(original) : observeRouterDiscard(original);
     functions[name] = wrapper;
     observedRouterMethods.add(wrapper);
   }
-  watchSnapshotRestores();
-  waitForRouterOperation = watchingRestores;
+  return true;
 }
 
 let watchingRestores = false;
@@ -252,6 +264,9 @@ function discardOperation(operation: RouterOperation): void {
 
 function observeRouterNavigate(original: RouterNavigate): RouterNavigate {
   return function (this: unknown, ...args) {
+    // vinext passes the navigation kind third. The superseded operation reports no pending path after
+    // this call, so the latest kind is that of whichever operation reports one.
+    isLatestOperationRefresh = args[2] === 'refresh';
     if (!waitForRouterOperation) return original.apply(this, args);
     const operation = { token: Symbol(), discarded: false, hasCommittedPath: false, canBeRestoredOver: false };
     // vinext publishes a synchronous snapshot restore after mounting the restored
@@ -353,7 +368,7 @@ function markOperationCommitted(): void {
 function promoteNavigationProgress(): void {
   const operation = waitForRouterOperation ? activeOperation : undefined;
   if (operation?.discarded) return;
-  if (routerReportedTrackingEnabled) startProgress();
+  if (routerReportedTrackingEnabled && (refreshTrackingEnabled || !isLatestOperationRefresh)) startProgress();
   markNavigationInFlight(operation?.token);
 }
 

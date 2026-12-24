@@ -187,3 +187,51 @@ test('modified click (meta key): bar does not start', async ({ page }) => {
   await page.getByTestId('to-slow').click({ modifiers: ['ControlOrMeta'] });
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
+
+test('router.refresh: bar appears and completes', async ({ page }) => {
+  await page.getByTestId('to-slow').click();
+  await expect(page.getByRole('heading', { name: 'Slow page' })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await page.getByTestId('refresh').click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+});
+
+test('trackRouterRefreshes={false}: only a refresh leaves the bar hidden', async ({ page }) => {
+  await page.addInitScript(() => {
+    (globalThis as { ignoresRefreshes?: boolean }).ignoresRefreshes = true;
+  });
+  await page.goto('/slow');
+  await expect(page.getByTestId('hydrated')).toBeAttached();
+  const bar = page.getByRole('progressbar');
+
+  await page.evaluate(() => {
+    const globals = globalThis as { hasShownBar?: boolean };
+    new MutationObserver(() => {
+      globals.hasShownBar ||= document.querySelector('[role="progressbar"]')?.checkVisibility() ?? false;
+    }).observe(document.body, { attributes: true, subtree: true });
+  });
+  const hasShownBar = (): Promise<boolean | undefined> =>
+    page.evaluate(() => (globalThis as { hasShownBar?: boolean }).hasShownBar);
+  await page.getByTestId('refresh').click();
+  await expect(page.getByTestId('refresh')).toBeDisabled();
+  await expect(page.getByTestId('refresh')).toBeEnabled();
+  expect(await hasShownBar()).toBeFalsy();
+
+  // A navigation that supersedes a refresh in flight.
+  await page.getByTestId('refresh').click();
+  await page.getByTestId('form-same-path').click();
+  await expect(bar).toBeVisible();
+  expect(await hasShownBar()).toBe(true);
+  await expect(page).toHaveURL(/\/slow\?q=test$/);
+  await expect(bar).toHaveCount(0);
+
+  // The reload drops vinext's history snapshots, so going back has to fetch the page.
+  await page.reload();
+  await expect(page.getByTestId('hydrated')).toBeAttached();
+  await page.getByTestId('refresh').click();
+  await page.goBack();
+  await expect(bar).toBeVisible();
+  await expect(page).toHaveURL(/\/slow$/);
+  await expect(bar).toHaveCount(0);
+});
