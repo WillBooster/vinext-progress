@@ -21,9 +21,9 @@
     "verify-full": "bun wb verify --full"
   },
   "dependencies": {
-    "react": "19.2.9",
-    "react-dom": "19.2.9",
-    "react-server-dom-webpack": "19.2.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
     "vinext": "1.2.0"
   },
   "devDependencies": {
