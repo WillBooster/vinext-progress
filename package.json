@@ -48,7 +48,7 @@
     "@semantic-release/npm": "13.2.0",
     "@semantic-release/release-notes-generator": "14.1.1",
     "@tsconfig/bun": "1.0.10",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/react": "19.3.4",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/wb": "24.6.0",
