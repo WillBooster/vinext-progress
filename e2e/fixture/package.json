@@ -27,11 +27,11 @@
     "vinext": "1.2.0"
   },
   "devDependencies": {
-    "@tsconfig/bun": "1.0.10",
+    "@tsconfig/bun": "1.0.12",
     "@types/bun": "1.4.5",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitejs/plugin-react": "6.1.2",
-    "@vitejs/plugin-rsc": "0.5.37",
+    "@vitejs/plugin-rsc": "0.5.41",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/wb": "24.6.0",
     "oxc-transform-react": "0.154.0",
