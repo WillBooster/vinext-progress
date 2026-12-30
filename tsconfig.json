@@ -12,7 +12,7 @@
     "rootDir": ".",
     "types": ["bun"]
   },
-  "exclude": ["e2e/fixture/app", "test/fixtures", "e2e/fixture/types"],
+  "exclude": ["e2e/fixture", "test/fixtures", "e2e/fixture/app", "e2e/fixture/types"],
   "extends": "@tsconfig/bun/tsconfig.json",
   "include": ["*.config.mts", "*.config.ts", "e2e/**/*", "scripts/**/*", "src/**/*", "test/**/*", "types/**/*"]
 }
