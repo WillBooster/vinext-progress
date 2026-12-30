@@ -29,15 +29,14 @@
   "devDependencies": {
     "@tsconfig/bun": "1.0.12",
     "@types/bun": "1.5.0",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitejs/plugin-react": "6.1.2",
     "@vitejs/plugin-rsc": "0.5.41",
     "@willbooster/oxlint-config": "1.4.9",
-    "@willbooster/wb": "24.6.0",
+    "@willbooster/wb": "25.2.0",
     "oxc-transform-react": "0.154.0",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "8.1.7"
   }
 }
