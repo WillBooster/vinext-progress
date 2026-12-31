@@ -45,13 +45,12 @@
     "@playwright/test": "1.64.1",
     "@semantic-release/commit-analyzer": "14.0.0",
     "@semantic-release/github": "13.0.2",
-    "@semantic-release/npm": "14.0.1",
     "@semantic-release/release-notes-generator": "15.0.1",
     "@tsconfig/bun": "1.0.12",
     "@types/bun": "1.5.0",
     "@types/react": "19.3.4",
     "@willbooster/oxlint-config": "1.4.9",
-    "@willbooster/wb": "25.2.0",
+    "@willbooster/wb": "26.0.2",
     "lefthook": "2.3.3",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
@@ -67,6 +66,9 @@
     "typescript": {
       "optional": true
     }
+  },
+  "overrides": {
+    "@semantic-release/npm": "npm:@willbooster/wb@26.0.2"
   },
   "engines": {
     "node": ">=24"
