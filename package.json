@@ -68,7 +68,8 @@
     }
   },
   "overrides": {
-    "@semantic-release/npm": "npm:@willbooster/wb@26.1.0"
+    "@semantic-release/npm": "npm:@willbooster/wb@26.1.0",
+    "fflate": "0.7.5"
   },
   "engines": {
     "node": ">=24"
