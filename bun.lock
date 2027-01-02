@@ -35,7 +35,7 @@
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "react-server-dom-webpack": "19.3.1",
-        "vinext": "1.2.0",
+        "vinext": "1.4.9",
       },
       "devDependencies": {
         "@tsconfig/bun": "1.0.12",
@@ -1013,7 +1013,7 @@
 
     "verkit": ["verkit@0.5.0", "", {}, "sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g=="],
 
-    "vinext": ["vinext@1.2.0", "", { "dependencies": { "@unpic/react": "^1.0.2", "@vercel/og": "1.0.3", "@vinext/types": "^1.0.1", "ipaddr.js": "^2.1.0", "magic-string": "^0.30.21", "vite-plugin-commonjs": "^0.10.4", "web-vitals": "^4.2.4" }, "peerDependencies": { "@mdx-js/rollup": "^3.0.0", "@vitejs/plugin-react": "^5.1.4 || ^6.0.0", "@vitejs/plugin-rsc": "^0.5.37", "react": "^19.2.6", "react-dom": "^19.2.6", "react-server-dom-webpack": "^19.2.6", "vite": "^8.0.0" }, "optionalPeers": ["@mdx-js/rollup", "@vitejs/plugin-rsc", "react-server-dom-webpack"], "bin": { "vinext": "dist/cli.js" } }, "sha512-nUh5YoiiAE/hSsQVqzu3+oqp12VZEKeL81g4LJv0znA523NrT4oSxvzkR9qKoNVfKtdOHtJ8gPhyw9ZKK2XOtg=="],
+    "vinext": ["vinext@1.4.9", "", { "dependencies": { "@unpic/react": "^1.0.2", "@vercel/og": "1.0.3", "@vinext/types": "^1.0.2", "ipaddr.js": "^2.1.0", "magic-string": "^0.30.21", "vite-plugin-commonjs": "^0.10.4", "web-vitals": "^4.2.4" }, "peerDependencies": { "@mdx-js/rollup": "^3.0.0", "@vitejs/plugin-react": "^5.1.4 || ^6.0.0", "@vitejs/plugin-rsc": "^0.5.37", "react": "^19.3.1", "react-dom": "^19.3.1", "react-server-dom-webpack": "^19.3.1", "vite": "^8.0.0" }, "optionalPeers": ["@mdx-js/rollup", "@vitejs/plugin-rsc", "react-server-dom-webpack"], "bin": { "vinext": "dist/cli.js" } }, "sha512-/dInJs+oOT9JSmIJX5lyn93VTMBPXLcRJa/wEJ+boq+Tz8/mcw9rgFprsjuxsk2Ff8jPpAFW+GghUVcOOEzqbA=="],
 
     "vinext-progress-fixture": ["vinext-progress-fixture@workspace:e2e/fixture"],
 
