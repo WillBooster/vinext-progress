@@ -13,7 +13,7 @@
         "@types/bun": "1.5.0",
         "@types/react": "19.3.4",
         "@willbooster/oxlint-config": "1.4.9",
-        "@willbooster/wb": "26.1.0",
+        "@willbooster/wb": "26.5.1",
         "lefthook": "2.3.3",
         "oxlint": "1.99.0",
         "oxlint-tsgolint": "7.1.2000",
@@ -43,7 +43,7 @@
         "@vitejs/plugin-react": "6.4.0",
         "@vitejs/plugin-rsc": "0.5.41",
         "@willbooster/oxlint-config": "1.4.9",
-        "@willbooster/wb": "26.1.0",
+        "@willbooster/wb": "26.5.1",
         "oxc-transform-react": "0.164.0",
         "oxlint": "1.99.0",
         "oxlint-tsgolint": "7.1.2000",
@@ -53,7 +53,7 @@
     },
   },
   "overrides": {
-    "@semantic-release/npm": "npm:@willbooster/wb@26.1.0",
+    "@semantic-release/npm": "npm:@willbooster/wb@26.5.1",
     "fflate": "0.8.4",
   },
   "packages": {
@@ -297,7 +297,7 @@
 
     "@semantic-release/github": ["@semantic-release/github@13.0.2", "", { "dependencies": { "@octokit/core": "^7.0.0", "@octokit/plugin-paginate-rest": "^16.0.0", "@octokit/plugin-retry": "^8.0.0", "@octokit/plugin-throttling": "^11.0.0", "@semantic-release/error": "^4.0.0", "aggregate-error": "^5.0.0", "debug": "^4.3.4", "dir-glob": "^3.0.1", "http-proxy-agent": "^9.0.0", "https-proxy-agent": "^9.0.0", "issue-parser": "^7.0.0", "lodash-es": "^4.17.21", "mime": "^4.0.0", "p-filter": "^4.0.0", "tinyglobby": "^0.2.14", "undici": "^8.0.0", "url-join": "^5.0.0" }, "peerDependencies": { "@semantic-release/core": ">=1.0.0" } }, "sha512-4njhEdkSz5hPhjf+Qw2iz2rO1nF1X3zgS5Cx1M8nwuORYBcd+EOpCAqYChzLP2GYJC1qJxq0qsauV5bdWepW3A=="],
 
-    "@semantic-release/npm": ["@willbooster/wb@26.1.0", "", { "dependencies": { "code-gauge": "15.0.2" }, "bin": { "wb": "bin/index.js" } }, "sha512-M37aupTAYpw+grrp63whE+ujxQ07oyPr2YQ3GwbAD/W4d3r5TQr6prxNYY5yNIW93npLnI4KezL86O7kWkLmpQ=="],
+    "@semantic-release/npm": ["@willbooster/wb@26.5.1", "", { "dependencies": { "code-gauge": "15.0.2" }, "bin": { "wb": "bin/index.js" } }, "sha512-3SPtUNB7d7rsiRotuelCiUp0tUxScbOl/EYeTXmBfFjxg+jy8NFWzux7z2cnRRdNMq0+TrepgjFpzdQ4M/3ewA=="],
 
     "@semantic-release/release-notes-generator": ["@semantic-release/release-notes-generator@15.0.1", "", { "dependencies": { "conventional-changelog-angular": "^9.0.0", "conventional-changelog-conventionalcommits": "^10.0.0", "conventional-changelog-writer": "^9.0.0", "conventional-commits-filter": "^6.0.0", "conventional-commits-parser": "^7.0.0", "debug": "^4.0.0", "import-from-esm": "^2.0.0", "lodash-es": "^4.17.21", "read-package-up": "^12.0.0" }, "peerDependencies": { "@semantic-release/core": ">=1.0.0" } }, "sha512-PPYc3qcxRT8gSkZyWn7az68DHXnqd1mDgoeAOM2cMF0IEmNSj9FLDjObOwVcZzdKbllBjo12Fq7MgM79vI1sjw=="],
 
@@ -411,7 +411,7 @@
 
     "@willbooster/shared-lib": ["@willbooster/shared-lib@10.18.0", "", {}, "sha512-R3wgsiueBaFvWU/uj8JXCvq3nkRQPfsb7j2ShZlkgAHYodiOBQt13kXuj/kDiEI9YJTdn9b0UvchuV3JBootOw=="],
 
-    "@willbooster/wb": ["@willbooster/wb@26.1.0", "", { "dependencies": { "code-gauge": "15.0.2" }, "bin": { "wb": "bin/index.js" } }, "sha512-M37aupTAYpw+grrp63whE+ujxQ07oyPr2YQ3GwbAD/W4d3r5TQr6prxNYY5yNIW93npLnI4KezL86O7kWkLmpQ=="],
+    "@willbooster/wb": ["@willbooster/wb@26.5.1", "", { "dependencies": { "code-gauge": "15.0.2" }, "bin": { "wb": "bin/index.js" } }, "sha512-3SPtUNB7d7rsiRotuelCiUp0tUxScbOl/EYeTXmBfFjxg+jy8NFWzux7z2cnRRdNMq0+TrepgjFpzdQ4M/3ewA=="],
 
     "@xtuc/ieee754": ["@xtuc/ieee754@1.2.0", "", {}, "sha512-DX8nKgqcGwsc0eJSqYt5lwP4DH5FlHnmuWWBRy7X0NcaGR0ZtuyeESgMwTYVEtxmsNGY+qit4QYT/MIYTOTPeA=="],
 
